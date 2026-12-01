@@ -1,0 +1,75 @@
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Склеить картинки</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;600;800&display=swap">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+--bg:#f1f4fa;--fg:#131a2e;--mut:#55607c;--card:#fff;--line:#c9d1e4;--acc:#b8590a}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0e1424;--fg:#eaf0ff;--mut:#9aa6c6;--card:#17203a;--line:#2b3658;--acc:#ffb347}}
+:root[data-theme="dark"]{--bg:#0e1424;--fg:#eaf0ff;--mut:#9aa6c6;--card:#17203a;--line:#2b3658;--acc:#ffb347}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*,*::before,*::after{box-sizing:inherit}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--fg);font:400 16px/1.5 "Golos Text",system-ui,sans-serif}
+main{max-width:520px;margin:0 auto;padding:28px 18px 40px}
+h1{font-size:30px;line-height:1.15;font-weight:800;margin:0 0 8px}
+.lead{color:var(--mut);margin:0 0 22px}
+.pick{display:block;position:relative;background:var(--card);border:2px dashed var(--line);border-radius:12px;padding:14px 16px;margin-bottom:12px;cursor:pointer}
+.pick input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
+.pick:focus-within{outline:3px solid var(--acc);outline-offset:2px}
+.pick.done{border-style:solid;border-color:var(--acc)}
+.t{display:block;font-weight:600}
+.n{display:block;color:var(--mut);overflow-wrap:anywhere}
+.msg{color:var(--acc);font-weight:600;margin:14px 0 0}
+#res{margin-top:22px}
+#out{display:block;width:100%;height:auto;image-rendering:pixelated;background:#fff;border:1px solid var(--line);border-radius:8px}
+.hint{color:var(--mut);margin:10px 0 0}
+</style>
+</head>
+<body>
+<main>
+<h1>Склеить картинки</h1>
+<p class="lead">Выбери два файла из одной пары. Если всё верно, проявится спрятанная картинка.</p>
+<label class="pick" id="la"><input type="file" accept="image/*" id="fa"><span class="t">Первая картинка</span><span class="n" id="na">Выбрать файл</span></label>
+<label class="pick" id="lb"><input type="file" accept="image/*" id="fb"><span class="t">Вторая картинка</span><span class="n" id="nb">Выбрать файл</span></label>
+<p class="msg" id="msg" role="status"></p>
+<section id="res" hidden>
+<img id="out" alt="Проявившаяся картинка">
+<p class="hint">Нажми на картинку и удерживай, чтобы сохранить её.</p>
+</section>
+</main>
+<script>
+const $=s=>document.querySelector(s), files={};
+const load=f=>new Promise((ok,no)=>{const u=URL.createObjectURL(f),i=new Image();i.onload=()=>{URL.revokeObjectURL(u);ok(i)};i.onerror=no;i.src=u});
+async function run(){
+  const msg=$('#msg'),res=$('#res');
+  res.hidden=true;msg.textContent='';
+  if(!files.a||!files.b)return;
+  try{
+    const [x,y]=await Promise.all([load(files.a),load(files.b)]);
+    const w=x.naturalWidth,h=x.naturalHeight;
+    if(w!==y.naturalWidth||h!==y.naturalHeight){
+      msg.textContent='Размеры не совпадают: '+w+'×'+h+' и '+y.naturalWidth+'×'+y.naturalHeight+'. Нужны два файла из одной пары.';return;
+    }
+    const c=document.createElement('canvas');c.width=w;c.height=h;
+    const g=c.getContext('2d',{willReadFrequently:true});
+    g.drawImage(x,0,0);g.globalCompositeOperation='difference';g.drawImage(y,0,0);
+    const d=g.getImageData(0,0,w,h).data;let n=0,t=0;
+    for(let r=0;r<h;r+=4)for(let q=0;q<w-1;q++){const p=(r*w+q)*4;t++;if(Math.abs(d[p]-d[p+4])>128)n++}
+    $('#out').src=c.toDataURL('image/png');res.hidden=false;
+    if(n/t>0.3)msg.textContent='Получился шум. Скорее всего, файлы не из одной пары или Telegram их сжал: отправляй как файл, а не как фото.';
+  }catch(e){msg.textContent='Не получилось открыть файлы. Нужны картинки PNG.'}
+}
+[['a','fa','na','la'],['b','fb','nb','lb']].forEach(([k,i,n,l])=>{
+  $('#'+i).addEventListener('change',e=>{
+    const f=e.target.files[0];files[k]=f||null;
+    $('#'+n).textContent=f?f.name:'Выбрать файл';
+    $('#'+l).classList.toggle('done',!!f);
+    run();
+  });
+});
+</script>
+</body>
+</html>
