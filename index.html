@@ -1,0 +1,762 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Статус сервера</title>
+<meta name="theme-color" content="#f6f8f3">
+<meta name="description" content="Статус Minecraft-сервера: онлайн, задержка, история простоев и их причины">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Roboto+Flex:opsz,wght@8..144,300..900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,0..1,0&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* значения по умолчанию, дальше их заменяет JS (динамическая палитра) */
+  --primary:#3d6a3a; --on-primary:#fff; --primary-c:#bff0b8; --on-primary-c:#00210a;
+  --secondary-c:#d5e8cf; --on-secondary-c:#101f10; --tertiary:#3a656b; --tertiary-c:#bdebf2; --on-tertiary-c:#001f23;
+  --bg:#f6f8f3; --on-surface:#181d17; --on-surface-var:#424940; --outline:#72796f; --outline-var:#c2c9bd;
+  --sc-lowest:#fff; --sc-low:#f0f3eb; --sc:#ebefe6; --sc-high:#e5e9e0; --sc-highest:#dfe4da;
+  --ok:#1b6b2f; --ok-c:#b5f1bb; --on-ok-c:#002108;
+  --warn:#8a5100; --warn-c:#ffddb0; --on-warn-c:#2b1700;
+  --err:#ba1a1a; --err-c:#ffdad6; --on-err-c:#410002;
+  --r-xl:32px; --r-l:24px; --r-m:16px; --r-s:12px;
+  --ease:cubic-bezier(.2,0,0,1);
+  color-scheme:light;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--on-surface);font:400 16px/1.5 "Roboto Flex",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  transition:background-color .4s var(--ease),color .4s var(--ease);padding-bottom:env(safe-area-inset-bottom)}
+.ms{font-family:"Material Symbols Rounded";font-weight:400;font-style:normal;font-size:24px;line-height:1;letter-spacing:normal;text-transform:none;
+  display:inline-block;white-space:nowrap;word-wrap:normal;direction:ltr;-webkit-font-smoothing:antialiased;
+  font-feature-settings:"liga";width:1em;height:1em;overflow:hidden;vertical-align:middle;user-select:none}
+.ms.fill{font-variation-settings:"FILL" 1}
+
+/* ---------- верхняя панель ---------- */
+.appbar{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:8px;padding:calc(8px + env(safe-area-inset-top)) 16px 8px;
+  background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+.appbar .brand{display:flex;align-items:center;gap:10px;font-weight:600;font-size:20px;letter-spacing:-.2px;min-width:0}
+.appbar .brand .logo{width:36px;height:36px;border-radius:12px;background:var(--primary-c);color:var(--on-primary-c);display:grid;place-items:center;flex:none}
+.appbar .brand span.t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.appbar .sp{flex:1}
+.icon-btn{position:relative;overflow:hidden;width:44px;height:44px;border-radius:50%;border:0;background:transparent;color:var(--on-surface-var);
+  display:grid;place-items:center;cursor:pointer;transition:background .2s}
+.icon-btn:hover{background:color-mix(in srgb,var(--on-surface) 8%,transparent)}
+.icon-btn:focus-visible,.btn:focus-visible,.seg button:focus-visible,summary:focus-visible,.swatch:focus-visible{outline:3px solid var(--primary);outline-offset:2px}
+.icon-btn.spin .ms{animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+main{max-width:1120px;margin:0 auto;padding:8px 16px 40px;display:grid;gap:16px}
+.card{background:var(--sc-low);border-radius:var(--r-xl);padding:20px;min-width:0}
+.card h2{margin:0 0 4px;font-size:22px;font-weight:500;letter-spacing:-.1px}
+.card .sub{color:var(--on-surface-var);font-size:14px;margin:0 0 14px}
+.card-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap}
+
+/* ---------- кнопки ---------- */
+.btn{position:relative;overflow:hidden;display:inline-flex;align-items:center;gap:8px;height:48px;padding:0 22px;border-radius:24px;border:0;cursor:pointer;
+  font:500 15px/1 "Roboto Flex",system-ui,sans-serif;letter-spacing:.1px;transition:box-shadow .2s,transform .2s var(--ease),filter .2s}
+.btn .ms{font-size:20px}
+.btn.filled{background:var(--primary);color:var(--on-primary)}
+.btn.tonal{background:var(--secondary-c);color:var(--on-secondary-c)}
+.btn.outlined{background:transparent;color:var(--primary);box-shadow:inset 0 0 0 1px var(--outline)}
+.btn:hover{filter:brightness(1.06)} .btn:active{transform:scale(.97)}
+.ripple{position:absolute;border-radius:50%;background:currentColor;opacity:.22;transform:scale(0);animation:rip .6s var(--ease);pointer-events:none}
+@keyframes rip{to{transform:scale(1);opacity:0}}
+
+/* ---------- герой ---------- */
+.hero{position:relative;overflow:hidden;border-radius:40px;padding:24px;display:grid;gap:20px;grid-template-columns:1fr;
+  background:var(--hero-bg,var(--sc-high));color:var(--hero-fg,var(--on-surface));transition:background .5s var(--ease),color .5s var(--ease)}
+.hero::before,.hero::after{content:"";position:absolute;border-radius:50%;background:var(--hero-fg,currentColor);opacity:.07;pointer-events:none}
+.hero::before{width:340px;height:340px;right:-100px;top:-120px}
+.hero::after{width:200px;height:200px;right:60px;bottom:-110px;border-radius:42% 58% 63% 37%/45% 40% 60% 55%}
+.hero.st-up{--hero-bg:var(--ok-c);--hero-fg:var(--on-ok-c)}
+.hero.st-degraded{--hero-bg:var(--warn-c);--hero-fg:var(--on-warn-c)}
+.hero.st-down{--hero-bg:var(--err-c);--hero-fg:var(--on-err-c)}
+.hero-top{display:flex;gap:18px;align-items:center;position:relative;z-index:1}
+.srv-icon{width:84px;height:84px;border-radius:26px;flex:none;image-rendering:pixelated;background:var(--sc-lowest);box-shadow:0 2px 8px rgb(0 0 0/.15)}
+.srv-icon.ph{display:grid;place-items:center;image-rendering:auto;color:var(--on-surface-var)}
+.srv-icon.ph .ms{font-size:40px}
+.hero h1{margin:0;font-size:clamp(28px,7vw,48px);line-height:1.05;font-weight:650;letter-spacing:-.8px;overflow-wrap:anywhere}
+.addr{display:inline-flex;align-items:center;gap:6px;margin-top:6px;font-size:15px;opacity:.85;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;overflow-wrap:anywhere}
+.status-line{display:flex;align-items:center;gap:12px;position:relative;z-index:1}
+.dot{width:14px;height:14px;border-radius:50%;background:currentColor;position:relative;flex:none}
+.hero.st-up .dot::after,.hero.st-degraded .dot::after{content:"";position:absolute;inset:0;border-radius:50%;background:currentColor;animation:pulse 2s ease-out infinite}
+@keyframes pulse{0%{transform:scale(1);opacity:.6}100%{transform:scale(3);opacity:0}}
+.status-line .big{font-size:clamp(20px,4.4vw,28px);font-weight:600;letter-spacing:-.3px}
+.status-line .small{font-size:14px;opacity:.8}
+.motd{position:relative;z-index:1;background:#16181c;color:#aaa;border-radius:var(--r-m);padding:12px 16px;font:15px/1.4 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+.hero-actions{display:flex;gap:10px;flex-wrap:wrap;position:relative;z-index:1}
+.hero .btn.tonal{background:color-mix(in srgb,var(--hero-fg) 14%,transparent);color:var(--hero-fg)}
+.hero .btn.filled{background:var(--hero-fg);color:var(--hero-bg)}
+.gauge{position:relative;width:132px;height:132px;flex:none;z-index:1}
+.gauge svg{width:100%;height:100%;transform:rotate(-90deg)}
+.gauge .trk{stroke:color-mix(in srgb,var(--hero-fg) 15%,transparent)}
+.gauge .val{stroke:var(--hero-fg);transition:stroke-dashoffset .9s var(--ease)}
+.gauge .mid{position:absolute;inset:0;display:grid;place-content:center;text-align:center;line-height:1.05}
+.gauge .mid b{font-size:36px;font-weight:650;letter-spacing:-1px}
+.gauge .mid span{font-size:12px;opacity:.8;margin-top:2px}
+.hero-row{display:flex;justify-content:space-between;align-items:center;gap:16px;position:relative;z-index:1;flex-wrap:wrap}
+
+/* ---------- статистика ---------- */
+.stats{display:grid;gap:12px;grid-template-columns:repeat(2,1fr)}
+.stat{background:var(--sc);border-radius:var(--r-l);padding:16px;display:grid;gap:10px;align-content:space-between;min-height:128px}
+.stat .chip-ic{width:40px;height:40px;border-radius:14px;display:grid;place-items:center;background:var(--primary-c);color:var(--on-primary-c)}
+.stat:nth-child(2) .chip-ic{background:var(--tertiary-c);color:var(--on-tertiary-c)}
+.stat:nth-child(3) .chip-ic{background:var(--secondary-c);color:var(--on-secondary-c)}
+.stat:nth-child(4) .chip-ic{background:var(--sc-highest);color:var(--on-surface)}
+.stat .v{font-size:clamp(24px,6vw,32px);font-weight:600;letter-spacing:-.6px;line-height:1.1;overflow-wrap:anywhere}
+.stat .l{font-size:13px;color:var(--on-surface-var)}
+.stat .l b{font-weight:500;color:var(--on-surface)}
+
+/* ---------- переключатель ---------- */
+.seg{display:inline-flex;border-radius:20px;box-shadow:inset 0 0 0 1px var(--outline);overflow:hidden}
+.seg button{position:relative;border:0;background:transparent;color:var(--on-surface);padding:0 16px;height:40px;font:500 14px "Roboto Flex",system-ui;cursor:pointer;
+  display:flex;align-items:center;gap:6px;transition:background .2s}
+.seg button+button{box-shadow:inset 1px 0 0 var(--outline)}
+.seg button[aria-pressed=true]{background:var(--secondary-c);color:var(--on-secondary-c)}
+.seg button[aria-pressed=true]::before{content:"✓";font-size:13px}
+
+/* ---------- графики ---------- */
+.charts{display:grid;gap:14px;margin-top:10px}
+.chart-wrap{position:relative;touch-action:pan-y}
+.chart-label{font-size:12px;color:var(--on-surface-var);letter-spacing:.5px;text-transform:uppercase;margin:6px 0 4px;display:flex;justify-content:space-between}
+canvas{display:block;width:100%}
+.guide{position:absolute;top:0;bottom:0;width:1px;background:var(--on-surface-var);opacity:.5;pointer-events:none;display:none}
+.tip{position:absolute;z-index:5;pointer-events:none;display:none;min-width:150px;max-width:230px;background:var(--on-surface);color:var(--bg);border-radius:var(--r-s);padding:8px 12px;font-size:13px;line-height:1.4;box-shadow:0 4px 16px rgb(0 0 0/.25)}
+.tip b{display:block;font-weight:600;margin-bottom:2px}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--on-surface-var);margin-top:6px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+
+/* ---------- простои ---------- */
+.summary{display:flex;gap:10px;flex-wrap:wrap;margin:6px 0 14px}
+.chip{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border-radius:10px;font-size:13px;background:var(--sc-highest);color:var(--on-surface);box-shadow:inset 0 0 0 1px var(--outline-var)}
+.chip .ms{font-size:18px}
+.chip.err{background:var(--err-c);color:var(--on-err-c);box-shadow:none}
+.chip.warn{background:var(--warn-c);color:var(--on-warn-c);box-shadow:none}
+.chip.ok{background:var(--ok-c);color:var(--on-ok-c);box-shadow:none}
+.inc-list{display:grid;gap:8px}
+details.inc{background:var(--sc);border-radius:var(--r-l);overflow:hidden;transition:background .2s}
+details.inc[open]{background:var(--sc-high)}
+details.inc summary{list-style:none;display:flex;align-items:center;gap:14px;padding:14px 16px;cursor:pointer}
+details.inc summary::-webkit-details-marker{display:none}
+.inc .lead{width:44px;height:44px;border-radius:16px;display:grid;place-items:center;flex:none}
+.inc.down .lead{background:var(--err-c);color:var(--on-err-c)}
+.inc.degraded .lead{background:var(--warn-c);color:var(--on-warn-c)}
+.inc .tt{flex:1;min-width:0}
+.inc .tt b{display:block;font-weight:500;font-size:16px}
+.inc .tt span{font-size:13px;color:var(--on-surface-var)}
+.inc .chev{transition:transform .3s var(--ease);color:var(--on-surface-var)}
+details[open] .chev{transform:rotate(180deg)}
+.inc .body{padding:0 16px 16px 74px;display:grid;gap:10px;font-size:14px}
+.inc .body h3{margin:0;font-size:16px;font-weight:600}
+.inc .body p{margin:0;color:var(--on-surface-var)}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.inc .tt span.badge-now{display:inline-block;background:var(--err);color:var(--bg);border-radius:8px;padding:2px 8px;font-size:12px;font-weight:600;margin-left:8px;vertical-align:2px;letter-spacing:.2px}
+.note{display:flex;gap:10px;align-items:flex-start;background:var(--sc-highest);border-radius:var(--r-m);padding:10px 12px;font-size:13px;color:var(--on-surface-var)}
+.note .ms{font-size:20px;flex:none}
+.empty{display:grid;place-items:center;text-align:center;gap:8px;padding:28px 12px;color:var(--on-surface-var)}
+.empty .ms{font-size:44px;color:var(--ok)}
+.empty b{color:var(--on-surface);font-weight:500;font-size:17px}
+
+/* ---------- игроки / инфо ---------- */
+.two{display:grid;gap:16px;grid-template-columns:1fr;align-items:start}
+.players{display:grid;gap:6px;grid-template-columns:repeat(auto-fill,minmax(200px,1fr))}
+.pl{display:flex;align-items:center;gap:12px;background:var(--sc);border-radius:var(--r-m);padding:8px 14px 8px 8px;min-width:0}
+.pl .av{width:40px;height:40px;border-radius:12px;image-rendering:pixelated;background:var(--primary-c);color:var(--on-primary-c);display:grid;place-items:center;font-weight:600;flex:none;overflow:hidden}
+.pl .av img{width:100%;height:100%;display:block}
+.pl span.n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500}
+.kv{display:grid;margin:0}
+.kv>div{display:grid;grid-template-columns:minmax(110px,38%) 1fr;gap:12px;padding:12px 0;border-bottom:1px solid var(--outline-var);align-items:start}
+.kv>div:last-child{border-bottom:0}
+.kv dt{color:var(--on-surface-var);font-size:14px}
+.kv dd{margin:0;overflow-wrap:anywhere;font-size:15px}
+.kv dd .mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:14px}
+.mods{display:flex;flex-wrap:wrap;gap:6px}
+.mods .chip{height:28px;font-size:12px}
+
+/* ---------- баннер / настройка / снекбар ---------- */
+.banner{display:flex;gap:12px;align-items:center;border-radius:var(--r-l);padding:14px 18px;background:var(--warn-c);color:var(--on-warn-c);font-size:14px}
+.setup ol{margin:8px 0 0;padding-left:22px;display:grid;gap:8px}
+.setup code{background:var(--sc-highest);padding:2px 6px;border-radius:6px;font-size:13px}
+.snack{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translate(-50%,120px);background:var(--on-surface);color:var(--bg);
+  padding:14px 20px;border-radius:14px;font-size:14px;z-index:50;transition:transform .35s var(--ease),opacity .25s,visibility .35s;max-width:calc(100vw - 32px);box-shadow:0 6px 24px rgb(0 0 0/.3);opacity:0;visibility:hidden}
+.snack.show{transform:translate(-50%,0);opacity:1;visibility:visible}
+footer{max-width:1120px;margin:0 auto;padding:0 20px 36px;color:var(--on-surface-var);font-size:13px;display:grid;gap:6px}
+footer a{color:var(--primary)}
+
+dialog{border:0;border-radius:var(--r-xl);background:var(--sc-high);color:var(--on-surface);padding:24px;width:min(92vw,420px);box-shadow:0 12px 48px rgb(0 0 0/.35)}
+dialog::backdrop{background:rgb(0 0 0/.45);backdrop-filter:blur(3px)}
+dialog h2{margin:0 0 16px;font-size:24px;font-weight:500}
+.swatches{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:12px 0 18px}
+.swatch{aspect-ratio:1;border-radius:50%;border:0;cursor:pointer;position:relative;transition:transform .2s var(--ease)}
+.swatch:hover{transform:scale(1.08)}
+.swatch[aria-pressed=true]::after{content:"✓";position:absolute;inset:0;display:grid;place-items:center;color:#fff;font-weight:700;text-shadow:0 1px 3px rgb(0 0 0/.5)}
+.dlg-row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:14px}
+.dlg-row input[type=color]{width:52px;height:40px;border:0;border-radius:12px;padding:0;background:transparent;cursor:pointer}
+.dlg-actions{display:flex;justify-content:flex-end;margin-top:8px}
+
+/* ---------- появление ---------- */
+@media (prefers-reduced-motion:no-preference){
+  main>*{animation:rise .6s var(--ease) both}
+  main>*:nth-child(2){animation-delay:.05s}main>*:nth-child(3){animation-delay:.1s}main>*:nth-child(4){animation-delay:.15s}main>*:nth-child(5){animation-delay:.2s}
+  @keyframes rise{from{opacity:0;transform:translateY(16px)}}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+@media (min-width:720px){
+  .stats{grid-template-columns:repeat(4,1fr)}
+  .hero{padding:32px 36px;grid-template-columns:1fr}
+  .two{grid-template-columns:1fr 1fr}
+  .card{padding:24px 28px}
+}
+@media (max-width:480px){
+  .hero{padding:20px;border-radius:32px}
+  .srv-icon{width:64px;height:64px;border-radius:20px}
+  .gauge{width:112px;height:112px}.gauge .mid b{font-size:30px}
+  .inc .body{padding-left:16px}
+  .kv>div{grid-template-columns:1fr;gap:2px}
+  .btn{padding:0 18px}
+}
+</style>
+</head>
+<body>
+<noscript><p style="padding:24px">Для работы страницы нужен JavaScript.</p></noscript>
+
+<header class="appbar">
+  <div class="brand"><div class="logo"><span class="ms fill">deployed_code</span></div><span class="t" id="brandTitle">Статус сервера</span></div>
+  <div class="sp"></div>
+  <button class="icon-btn" id="btnTheme" aria-label="Тема: авто" title="Светлая / тёмная тема"><span class="ms">brightness_auto</span></button>
+  <button class="icon-btn" id="btnPalette" aria-label="Цвета" title="Цветовая схема"><span class="ms">palette</span></button>
+  <button class="icon-btn" id="btnReload" aria-label="Обновить данные" title="Обновить данные"><span class="ms">refresh</span></button>
+</header>
+
+<main id="main">
+  <div id="banner" hidden></div>
+  <section id="hero" class="hero" aria-live="polite"></section>
+  <section class="stats" id="stats"></section>
+  <section class="card" id="setup" hidden></section>
+  <section class="card" id="chartCard"></section>
+  <section class="card" id="incCard"></section>
+  <div class="two">
+    <section class="card" id="plCard"></section>
+    <section class="card" id="infoCard"></section>
+  </div>
+</main>
+
+<footer id="foot"></footer>
+<div class="snack" id="snack" role="status"></div>
+
+<dialog id="dlg">
+  <h2>Цвета и тема</h2>
+  <div class="dlg-row"><div class="seg" id="modeSeg">
+    <button data-mode="auto" aria-pressed="true">Авто</button>
+    <button data-mode="light" aria-pressed="false">Светлая</button>
+    <button data-mode="dark" aria-pressed="false">Тёмная</button></div></div>
+  <div class="sub" style="margin:0;color:var(--on-surface-var);font-size:14px">Основной цвет</div>
+  <div class="swatches" id="swatches"></div>
+  <div class="dlg-row">
+    <button class="btn tonal" id="seedAuto"><span class="ms">image</span>Из иконки сервера</button>
+    <label class="btn outlined" style="cursor:pointer"><span class="ms">colorize</span>Свой<input type="color" id="seedCustom" style="position:absolute;opacity:0;inset:0;width:100%;height:100%;cursor:pointer"></label>
+  </div>
+  <div class="dlg-actions"><button class="btn filled" id="dlgClose">Готово</button></div>
+</dialog>
+
+<script>
+"use strict";
+/* ============ утилиты ============ */
+const $ = (s, r = document) => r.querySelector(s);
+/* replaceChildren не должен превращать null/false в текст */
+const _rc = Element.prototype.replaceChildren;
+Element.prototype.replaceChildren = function (...k) { return _rc.apply(this, k.flat().filter(x => x != null && x !== false)); };
+const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+function el(tag, props, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props || {})) {
+    if (v == null || v === false) continue;
+    if (k === "class") e.className = v;
+    else if (k === "text") e.textContent = v;
+    else if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
+    else if (v === true) e.setAttribute(k, "");
+    else e.setAttribute(k, v);
+  }
+  for (const kid of kids.flat()) { if (kid == null || kid === false) continue; e.append(kid.nodeType ? kid : document.createTextNode(String(kid))); }
+  return e;
+}
+const ic = (name, cls = "") => el("span", { class: "ms " + cls, "aria-hidden": "true", text: name });
+const plural = (n, f) => { n = Math.abs(n); const a = n % 10, b = n % 100; return f[(b > 10 && b < 20) ? 2 : a === 1 ? 0 : (a >= 2 && a <= 4) ? 1 : 2]; };
+const median = a => { if (!a.length) return null; const s = [...a].sort((x, y) => x - y), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
+function fmtDur(sec) {
+  const m = Math.round(sec / 60);
+  if (m < 1) return "меньше минуты";
+  if (m < 60) return m + " мин";
+  const h = Math.floor(m / 60), mm = m % 60;
+  if (h < 24) return h + " ч" + (mm ? " " + mm + " мин" : "");
+  const d = Math.floor(h / 24), hh = h % 24;
+  return d + " д" + (hh ? " " + hh + " ч" : "");
+}
+function ago(t) {
+  const s = Math.max(0, Date.now() / 1000 - t);
+  if (s < 60) return "только что";
+  if (s < 3600) return Math.floor(s / 60) + " мин назад";
+  if (s < 86400) return Math.floor(s / 3600) + " ч назад";
+  return Math.floor(s / 86400) + " дн назад";
+}
+const tf = new Intl.DateTimeFormat("ru-RU", { hour: "2-digit", minute: "2-digit" });
+const df = new Intl.DateTimeFormat("ru-RU", { day: "numeric", month: "short" });
+function dayWord(d) {
+  const t0 = new Date(); t0.setHours(0, 0, 0, 0);
+  const diff = Math.round((t0 - new Date(d).setHours(0, 0, 0, 0)) / 86400000);
+  return diff === 0 ? "сегодня" : diff === 1 ? "вчера" : df.format(d);
+}
+const fmtAt = t => dayWord(t * 1000) + ", " + tf.format(t * 1000);
+function fmtRange(a, b) {
+  if (!b) return fmtAt(a) + " – сейчас";
+  const sameDay = new Date(a * 1000).toDateString() === new Date(b * 1000).toDateString();
+  return sameDay ? dayWord(a * 1000) + ", " + tf.format(a * 1000) + " – " + tf.format(b * 1000) : fmtAt(a) + " – " + fmtAt(b);
+}
+function snack(msg) {
+  const s = $("#snack"); s.textContent = msg; s.classList.add("show");
+  clearTimeout(snack.t); snack.t = setTimeout(() => s.classList.remove("show"), 3200);
+}
+function addRipples() {
+  document.addEventListener("pointerdown", e => {
+    const b = e.target.closest(".btn,.icon-btn,.seg button"); if (!b) return;
+    const r = b.getBoundingClientRect(), d = Math.max(r.width, r.height) * 2;
+    const s = el("span", { class: "ripple" });
+    s.style.cssText = `width:${d}px;height:${d}px;left:${e.clientX - r.left - d / 2}px;top:${e.clientY - r.top - d / 2}px`;
+    if (getComputedStyle(b).position === "static") b.style.position = "relative";
+    b.style.overflow = "hidden"; b.append(s); setTimeout(() => s.remove(), 650);
+  });
+}
+
+/* ============ динамическая палитра (Material You) ============ */
+const PRESETS = ["#4c8c4a", "#3b82f6", "#8b5cf6", "#ec4899", "#f59e0b", "#14b8a6", "#ef4444", "#64748b"];
+const store = { get: (k, d) => { try { return localStorage.getItem(k) ?? d; } catch { return d; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
+const T = { seed: store.get("seed", "auto"), mode: store.get("mode", "auto"), autoSeed: null };
+function hex2hsl(hex) {
+  const r = parseInt(hex.slice(1, 3), 16) / 255, g = parseInt(hex.slice(3, 5), 16) / 255, b = parseInt(hex.slice(5, 7), 16) / 255;
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn; let h = 0, s = 0; const l = (mx + mn) / 2;
+  if (d) { s = d / (1 - Math.abs(2 * l - 1)); h = mx === r ? ((g - b) / d + (g < b ? 6 : 0)) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h *= 60; }
+  return [h, s * 100, l * 100];
+}
+const hsl = (h, s, l) => `hsl(${Math.round((h % 360 + 360) % 360)} ${Math.round(clamp(s, 0, 100))}% ${l}%)`;
+const isDark = () => T.mode === "dark" || (T.mode === "auto" && matchMedia("(prefers-color-scheme: dark)").matches);
+function applyTheme() {
+  const seed = T.seed === "auto" ? (T.autoSeed || PRESETS[0]) : T.seed;
+  const [h, s0] = hex2hsl(seed), s = clamp(s0, 38, 82), d = isDark(), t = hsl, th = h + 60;
+  const v = d ? {
+    "primary": t(h, s, 76), "on-primary": t(h, s, 16), "primary-c": t(h, s * .8, 27), "on-primary-c": t(h, s, 90),
+    "secondary-c": t(h, s * .3, 27), "on-secondary-c": t(h, s * .4, 88), "tertiary": t(th, s * .5, 76), "tertiary-c": t(th, s * .5, 27), "on-tertiary-c": t(th, s * .6, 88),
+    "bg": t(h, 12, 8), "on-surface": t(h, 10, 90), "on-surface-var": t(h, 10, 77), "outline": t(h, 8, 57), "outline-var": t(h, 10, 28),
+    "sc-lowest": t(h, 12, 6), "sc-low": t(h, 12, 11), "sc": t(h, 12, 14), "sc-high": t(h, 12, 18), "sc-highest": t(h, 12, 22),
+    "ok": t(145, 50, 72), "ok-c": t(145, 42, 22), "on-ok-c": t(145, 60, 88),
+    "warn": t(42, 90, 68), "warn-c": t(38, 65, 22), "on-warn-c": t(42, 90, 88),
+    "err": t(4, 90, 78), "err-c": t(4, 55, 25), "on-err-c": t(4, 90, 90)
+  } : {
+    "primary": t(h, s, 36), "on-primary": "#fff", "primary-c": t(h, s * .85, 88), "on-primary-c": t(h, s, 11),
+    "secondary-c": t(h, s * .35, 88), "on-secondary-c": t(h, s * .4, 13), "tertiary": t(th, s * .45, 36), "tertiary-c": t(th, s * .55, 88), "on-tertiary-c": t(th, s * .6, 13),
+    "bg": t(h, 16, 97), "on-surface": t(h, 12, 10), "on-surface-var": t(h, 9, 29), "outline": t(h, 7, 46), "outline-var": t(h, 10, 80),
+    "sc-lowest": "#fff", "sc-low": t(h, 16, 95), "sc": t(h, 16, 93), "sc-high": t(h, 16, 91), "sc-highest": t(h, 16, 88),
+    "ok": t(145, 60, 26), "ok-c": t(145, 55, 84), "on-ok-c": t(145, 70, 10),
+    "warn": t(32, 100, 28), "warn-c": t(40, 100, 83), "on-warn-c": t(32, 100, 10),
+    "err": t(4, 72, 42), "err-c": t(4, 90, 91), "on-err-c": t(4, 85, 14)
+  };
+  const root = document.documentElement;
+  for (const [k, val] of Object.entries(v)) root.style.setProperty("--" + k, val);
+  root.style.colorScheme = d ? "dark" : "light";
+  $('meta[name="theme-color"]').content = getComputedStyle(document.body).backgroundColor || "#fff";
+  const modeIcon = { auto: "brightness_auto", light: "light_mode", dark: "dark_mode" }[T.mode];
+  $("#btnTheme .ms").textContent = modeIcon;
+  $("#btnTheme").setAttribute("aria-label", "Тема: " + { auto: "авто", light: "светлая", dark: "тёмная" }[T.mode]);
+  document.querySelectorAll("#modeSeg button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.mode === T.mode)));
+  document.querySelectorAll(".swatch").forEach(b => b.setAttribute("aria-pressed", String(T.seed.toLowerCase() === b.dataset.c)));
+  if (typeof drawCharts === "function") drawCharts();
+}
+/* цвет-основа берём из иконки сервера, как «обои» в Material You */
+function seedFromIcon(src) {
+  return new Promise(res => {
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const c = document.createElement("canvas"); c.width = c.height = 32;
+        const x = c.getContext("2d", { willReadFrequently: true }); x.drawImage(img, 0, 0, 32, 32);
+        const px = x.getImageData(0, 0, 32, 32).data; let sx = 0, sy = 0, w = 0;
+        for (let i = 0; i < px.length; i += 4) {
+          if (px[i + 3] < 200) continue;
+          const [h, s, l] = hex2hsl("#" + [px[i], px[i + 1], px[i + 2]].map(n => n.toString(16).padStart(2, "0")).join(""));
+          if (s < 25 || l < 18 || l > 85) continue;
+          const wt = s * (1 - Math.abs(l - 50) / 50); sx += Math.cos(h * Math.PI / 180) * wt; sy += Math.sin(h * Math.PI / 180) * wt; w += wt;
+        }
+        if (!w) return res(null);
+        const hue = (Math.atan2(sy, sx) * 180 / Math.PI + 360) % 360;
+        const col = new Option().style; col.color = `hsl(${hue} 60% 45%)`;
+        const m = col.color.match(/\d+/g).map(Number);
+        res("#" + m.slice(0, 3).map(n => n.toString(16).padStart(2, "0")).join(""));
+      } catch { res(null); }
+    };
+    img.onerror = () => res(null); img.src = src;
+  });
+}
+
+/* ============ состояние ============ */
+const S = { cfg: {}, data: null, live: null, range: 86400, err: null, loading: true };
+const ERR_LABEL = { refused: "Соединение отклонено", timeout: "Таймаут", reset: "Соединение сброшено", dns: "Ошибка DNS", closed: "Соединение закрыто" };
+const CAUSE = {
+  restart: ["Похоже на перезапуск или краш с автоперезапуском", "Порт был закрыт недолго, затем сервер вернулся. Так выглядит плановый рестарт, краш с автоперезапуском или обновление мода.", "restart_alt"],
+  stopped: ["Процесс сервера не был запущен", "Порт был закрыт долго (соединение отклонялось). Сервер выключили или он не может стартовать: ошибка мода или конфига, нехватка памяти, повреждённый мир.", "power_settings_new"],
+  hang: ["Сервер завис или перегружен", "Порт открыт, но сервер не отвечает на запрос статуса. Так бывает при зависании основного потока, сильных лагах, нехватке памяти или долгой загрузке мира и модов.", "hourglass_top"],
+  unreachable: ["Хост недоступен по сети", "Соединение даже не устанавливалось (таймауты). Возможно: выключена машина или хостинг, обрыв канала, блокировка IP или перегрузка канала (в том числе DDoS).", "link_off"],
+  dns: ["Не работает DNS-имя", "Домен не превращался в IP-адрес. Проблема с адресом (например, динамический DNS), а не обязательно с самим сервером.", "travel_explore"],
+  reset: ["Соединения сбрасываются", "Сервер принимает соединение и сразу рвёт его: типично для падения или перезапуска.", "bolt"],
+  overload: ["Нестабильно: потери и высокая задержка", "Сервер отвечает, но часть проверок теряется или ответ очень медленный: перегрузка по CPU или сети. Если были и таймауты, возможна атака.", "speed"],
+  domain_only: ["Сервер жив, не работает адрес (домен)", "По резервному IP сервер отвечает, а по доменному имени нет: сбой DNS или динамического адреса, либо сменился IP. Игроки с IP заходят, остальные нет.", "dns"],
+  mixed: ["Разные признаки сбоя", "Ошибки были разного типа: смотрите подробности ниже.", "help"]
+};
+
+/* ============ загрузка ============ */
+function guessRepo(cfg) {
+  if (cfg.repo) return cfg.repo;
+  const m = location.hostname.match(/^([^.]+)\.github\.io$/);
+  if (!m) return "";
+  const seg = location.pathname.split("/").filter(Boolean)[0];
+  return m[1] + "/" + (seg || m[1] + ".github.io");
+}
+async function loadConfig() {
+  try { const r = await fetch("config.json", { cache: "no-store" }); S.cfg = await r.json(); } catch { S.cfg = {}; }
+  S.cfg.host = S.cfg.host || "localhost"; S.cfg.port = S.cfg.port || 25565;
+  S.repo = guessRepo(S.cfg);
+}
+async function loadData() {
+  const url = S.cfg.data_url || (S.repo ? `https://raw.githubusercontent.com/${S.repo}/${S.cfg.data_branch || "data"}/status.json` : "");
+  if (!url) { S.err = "norepo"; return; }
+  try {
+    const r = await fetch(url + "?t=" + Math.floor(Date.now() / 60000), { cache: "no-store" });
+    if (!r.ok) throw new Error(r.status);
+    S.data = await r.json(); S.err = null;
+  } catch (e) { if (!S.data) S.err = "nodata"; }
+}
+function parseSection(str) {
+  const C = { 0: "#000", 1: "#00a", 2: "#0a0", 3: "#0aa", 4: "#a00", 5: "#a0a", 6: "#fa0", 7: "#aaa", 8: "#555", 9: "#55f", a: "#5f5", b: "#5ff", c: "#f55", d: "#f5f", e: "#ff5", f: "#fff" };
+  const out = []; let cur = {}, buf = "";
+  const flush = () => { if (buf) out.push({ t: buf, ...cur }); buf = ""; };
+  for (let i = 0; i < str.length; i++) {
+    if (str[i] === "§" && i + 1 < str.length) {
+      flush(); const c = str[++i].toLowerCase();
+      if (C[c]) cur = { c: C[c] }; else if (c === "l") cur = { ...cur, b: true }; else if (c === "o") cur = { ...cur, i: true }; else if (c === "n") cur = { ...cur, u: true }; else if (c === "r") cur = {};
+    } else buf += str[i];
+  }
+  flush(); return out;
+}
+async function runLive(btn) {
+  if (btn) btn.disabled = true;
+  try {
+    const addr = S.cfg.host + (S.cfg.port && S.cfg.port !== 25565 ? ":" + S.cfg.port : "");
+    const r = await fetch("https://api.mcsrvstat.us/3/" + encodeURIComponent(addr));
+    const j = await r.json();
+    if (!j.online) S.live = { online: false, t: Date.now() / 1000 };
+    else {
+      const names = (j.players?.list || []).map(p => typeof p === "string" ? p : p.name).filter(Boolean);
+      S.live = { online: true, t: Date.now() / 1000, on: j.players?.online ?? 0, max: j.players?.max ?? 0, names,
+        version: j.version, protocol: j.protocol?.version, icon: j.icon,
+        motd: parseSection((j.motd?.raw || [""]).join("\n")), software: j.software, ip: j.ip,
+        mods: (j.mods || []).map(m => m.name || m).slice(0, 200) };
+    }
+    snack(S.live.online ? "Живая проверка: сервер отвечает" : "Живая проверка: сервер не отвечает");
+  } catch { snack("Не удалось выполнить живую проверку (сервис недоступен)"); }
+  if (btn) btn.disabled = false;
+  renderAll();
+}
+
+/* ============ модель для отрисовки ============ */
+function view() {
+  const d = S.data, L = S.live, info = d?.info || {}, cur = d?.current || {};
+  const dataState = d ? (cur.monitor_issue && !cur.state ? "unknown" : cur.state || "unknown") : null;
+  let state = dataState || "unknown";
+  if (L) state = L.online ? (dataState === "degraded" ? "degraded" : "up") : "down";
+  const live = L?.online;
+  return {
+    state, dataState, live: !!L, host: S.cfg.host, port: S.cfg.port,
+    title: S.cfg.title || S.cfg.host,
+    online: live ? L.on : (state === "down" ? 0 : info.players_online ?? cur.online ?? null),
+    max: live ? L.max : info.players_max ?? null,
+    names: live ? L.names : (state === "down" ? [] : info.sample || []),
+    version: live ? L.version : info.version, protocol: live ? L.protocol : info.protocol,
+    motd: live ? L.motd : info.motd, motdClean: info.motd_clean,
+    icon: live && L.icon ? L.icon : info.favicon,
+    t: L ? L.t : cur.t, ms: cur.ms, baseline: d?.baseline_ms, info, d
+  };
+}
+
+/* ============ отрисовка ============ */
+const STATE_TXT = { up: ["Сервер работает", "check_circle"], degraded: ["Работает нестабильно", "warning"], down: ["Сервер не отвечает", "error"], unknown: ["Состояние неизвестно", "help"] };
+function motdNode(segs) {
+  const w = el("div", { class: "motd" });
+  if (!segs || !segs.length) { w.textContent = "—"; return w; }
+  for (const s of segs) {
+    const sp = el("span", { text: s.t }); if (s.c) sp.style.color = s.c; if (s.b) sp.style.fontWeight = "700"; if (s.i) sp.style.fontStyle = "italic"; if (s.u) sp.style.textDecoration = "underline"; w.append(sp);
+  }
+  return w;
+}
+function gaugeNode(on, max) {
+  const NS = "http://www.w3.org/2000/svg", R = 52, C = 2 * Math.PI * R;
+  const svg = document.createElementNS(NS, "svg"); svg.setAttribute("viewBox", "0 0 120 120");
+  const mk = cls => { const c = document.createElementNS(NS, "circle"); c.setAttribute("cx", 60); c.setAttribute("cy", 60); c.setAttribute("r", R); c.setAttribute("fill", "none"); c.setAttribute("stroke-width", 11); c.setAttribute("stroke-linecap", "round"); c.setAttribute("class", cls); return c; };
+  const trk = mk("trk"), val = mk("val");
+  val.setAttribute("stroke-dasharray", C); val.setAttribute("stroke-dashoffset", C);
+  svg.append(trk, val);
+  const frac = on > 0 && max ? clamp(on / max, 0.03, 1) : 0;
+  requestAnimationFrame(() => requestAnimationFrame(() => val.setAttribute("stroke-dashoffset", C * (1 - frac))));
+  return el("div", { class: "gauge", role: "img", "aria-label": `Игроков онлайн: ${on ?? "нет данных"}` }, svg,
+    el("div", { class: "mid" }, el("b", { text: on == null ? "–" : String(on) }), el("span", { text: max ? "из " + max : "онлайн" })));
+}
+function renderHero() {
+  const v = view(), box = $("#hero"); box.className = "hero st-" + v.state;
+  const [stTxt] = STATE_TXT[v.state];
+  const icon = v.icon ? el("img", { class: "srv-icon", src: v.icon, alt: "Иконка сервера", width: 84, height: 84 }) : el("div", { class: "srv-icon ph" }, ic("dns"));
+  const addr = v.host + (v.port !== 25565 ? ":" + v.port : "");
+  let sub = "Данные ещё не собираются";
+  if (v.t) sub = (v.live ? "Живая проверка " : "Проверено ") + ago(v.t) + (v.live ? "" : " · автоматически раз в ~5 мин");
+  const ms = v.ms != null && v.state !== "down" && !v.live ? ` · ответ ${Math.round(v.ms)} мс` : "";
+  box.replaceChildren(
+    el("div", { class: "hero-top" }, icon, el("div", { style: "min-width:0" }, el("h1", { text: v.title }),
+      el("span", { class: "addr" }, ic("lan"), addr))),
+    el("div", { class: "hero-row" },
+      el("div", { class: "status-line" }, el("span", { class: "dot" }),
+        el("div", null, el("div", { class: "big", text: stTxt }), el("div", { class: "small", text: sub + ms }))),
+      gaugeNode(v.online, v.max)),
+    v.motd ? motdNode(v.motd) : (v.motdClean ? motdNode([{ t: v.motdClean }]) : null),
+    el("div", { class: "hero-actions" },
+      el("button", { class: "btn filled", onclick: e => runLive(e.currentTarget) }, ic("bolt"), "Проверить сейчас"),
+      el("button", { class: "btn tonal", onclick: () => { (navigator.clipboard?.writeText(addr) || Promise.reject()).then(() => snack("Адрес скопирован: " + addr)).catch(() => snack(addr)); } }, ic("content_copy"), "Копировать адрес")));
+  document.title = (v.state === "up" ? "● " : v.state === "down" ? "○ " : "◐ ") + v.title + " — статус";
+  $("#brandTitle").textContent = v.title;
+}
+function samplesIn(sec) {
+  const d = S.data; if (!d) return [];
+  const cut = Date.now() / 1000 - sec; return d.samples.filter(s => s[0] >= cut && s[1] >= 0);
+}
+function renderStats() {
+  const v = view(), d = S.data, box = $("#stats");
+  const up1 = d?.uptime?.d1, up7 = d?.uptime?.d7;
+  const s24 = samplesIn(86400), ms = median(s24.map(s => s[3]).filter(x => x != null));
+  const peak = Math.max(0, ...s24.map(s => s[5] ?? 0));
+  const card = (icon, val, label, extra) => el("div", { class: "stat" }, el("div", { class: "chip-ic" }, ic(icon)), el("div", null, el("div", { class: "v", text: val }), el("div", { class: "l" }, label, extra || "")));
+  const pct = x => x == null ? "—" : (x >= 99.995 ? "100" : x.toFixed(x >= 99 ? 2 : 1)) + "%";
+  box.replaceChildren(
+    card("verified", pct(up1), "Доступность за 24 ч", up7 != null ? el("span", null, " · 7 дн: ", el("b", { text: pct(up7) })) : ""),
+    card("speed", ms != null ? Math.round(ms) + " мс" : "—", "Медианный ответ за 24 ч", v.baseline ? el("span", null, " · норма ", el("b", { text: "~" + Math.round(v.baseline) })) : ""),
+    card("groups", v.online != null ? String(v.online) : "—", "Игроков сейчас", d ? el("span", null, " · пик за 24 ч: ", el("b", { text: String(peak) })) : ""),
+    card("deployed_code", v.version || "—", "Версия сервера", v.protocol ? el("span", null, " · протокол ", el("b", { text: String(v.protocol) })) : ""));
+}
+
+/* ---- графики ---- */
+let BK = [], BSIZE = 300;
+function buildBuckets() {
+  const range = S.range; BSIZE = range <= 86400 ? 300 : range <= 7 * 86400 ? 1800 : 3600;
+  const now = Date.now() / 1000, end = Math.ceil(now / BSIZE) * BSIZE, start = end - range, n = range / BSIZE;
+  BK = Array.from({ length: n }, (_, i) => ({ t0: start + i * BSIZE, ok: 0, n: 0, ms: [], on: [], skip: 0 }));
+  for (const s of S.data?.samples || []) {
+    if (s[0] < start || s[0] >= end) continue; const b = BK[Math.floor((s[0] - start) / BSIZE)];
+    if (s[1] < 0) { b.skip++; continue; } b.ok += s[1]; b.n += s[2]; if (s[3] != null) b.ms.push(s[3]); if (s[5] != null) b.on.push(s[5]);
+  }
+  for (const b of BK) { b.state = b.n ? (b.ok === 0 ? "down" : b.ok < b.n ? "degraded" : "up") : (b.skip ? "skip" : "none"); b.msv = median(b.ms); b.onv = b.on.length ? Math.round(b.on.reduce((a, x) => a + x, 0) / b.on.length) : null; }
+}
+const cv = n => getComputedStyle(document.documentElement).getPropertyValue("--" + n).trim();
+function setupCanvas(c, h) {
+  const dpr = window.devicePixelRatio || 1, w = c.clientWidth; c.style.height = h + "px"; c.width = Math.round(w * dpr); c.height = Math.round(h * dpr);
+  const x = c.getContext("2d"); x.setTransform(dpr, 0, 0, dpr, 0, 0); x.clearRect(0, 0, w, h); return { x, w, h };
+}
+function drawStrip(c) {
+  const { x, w, h } = setupCanvas(c, 34), n = BK.length, bw = w / n;
+  const col = { up: cv("ok"), degraded: cv("warn"), down: cv("err"), none: cv("outline-var"), skip: cv("outline-var") };
+  BK.forEach((b, i) => { x.fillStyle = col[b.state]; x.globalAlpha = b.state === "none" || b.state === "skip" ? .5 : 1; const g = bw > 3 ? .6 : 0; x.beginPath(); x.roundRect(i * bw + g / 2, 0, Math.max(1, bw - g), h, bw > 5 ? 3 : 1); x.fill(); });
+  x.globalAlpha = 1;
+}
+function niceMax(v) { const p = Math.pow(10, Math.floor(Math.log10(v || 1))), f = v / p; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * p; }
+function drawLine(c, key, opts) {
+  const { x, w, h } = setupCanvas(c, opts.h), padL = 38, padB = 16, pw = w - padL, ph = h - padB, n = BK.length;
+  const vals = BK.map(b => b[key]), mx = niceMax(Math.max(opts.min || 1, ...vals.filter(v => v != null)) * 1.1);
+  x.font = '11px "Roboto Flex",system-ui,sans-serif'; x.fillStyle = cv("on-surface-var"); x.strokeStyle = cv("outline-var"); x.lineWidth = 1; x.textBaseline = "middle";
+  for (let i = 0; i <= 2; i++) { const y = ph - ph * i / 2; x.globalAlpha = .6; x.beginPath(); x.moveTo(padL, y); x.lineTo(w, y); x.stroke(); x.globalAlpha = 1; x.textAlign = "right"; x.fillText(String(Math.round(mx * i / 2)), padL - 6, Math.min(Math.max(y, 6), ph)); }
+  const X = i => padL + (i + .5) * pw / n, Y = v => ph - clamp(v / mx, 0, 1) * ph;
+  BK.forEach((b, i) => { if (b.state === "down") { x.fillStyle = cv("err"); x.globalAlpha = .13; x.fillRect(padL + i * pw / n, 0, Math.max(1, pw / n), ph); x.globalAlpha = 1; } });
+  const col = cv(opts.color); x.strokeStyle = col; x.lineWidth = 2; x.lineJoin = "round";
+  const seg = []; let cur = [];
+  vals.forEach((v, i) => { if (v == null) { if (cur.length) seg.push(cur); cur = []; } else cur.push([X(i), Y(v)]); }); if (cur.length) seg.push(cur);
+  for (const s of seg) {
+    if (s.length === 1) { x.fillStyle = col; x.beginPath(); x.arc(s[0][0], s[0][1], 2.5, 0, 7); x.fill(); continue; }
+    const g = x.createLinearGradient(0, 0, 0, ph); g.addColorStop(0, col); g.addColorStop(1, "transparent");
+    x.beginPath(); s.forEach(([a, b], i) => i ? (opts.step ? (x.lineTo(a, s[i - 1][1]), x.lineTo(a, b)) : x.lineTo(a, b)) : x.moveTo(a, b));
+    x.stroke(); x.lineTo(s[s.length - 1][0], ph); x.lineTo(s[0][0], ph); x.closePath(); x.globalAlpha = .16; x.fillStyle = g; x.fill(); x.globalAlpha = 1;
+  }
+  x.fillStyle = cv("on-surface-var"); x.textBaseline = "alphabetic"; x.textAlign = "left";
+  const t0 = BK[0].t0, t1 = BK[n - 1].t0 + BSIZE, fmt = t => S.range <= 86400 ? tf.format(t * 1000) : df.format(t * 1000);
+  x.fillText(fmt(t0), padL, h - 2); x.textAlign = "right"; x.fillText("сейчас", w, h - 2); x.textAlign = "center"; x.fillText(fmt((t0 + t1) / 2), padL + pw / 2, h - 2);
+}
+function drawCharts() {
+  if (!S.data) return;
+  const a = $("#cvAvail"), l = $("#cvLat"), p = $("#cvPl"); if (!a || !a.clientWidth) return;
+  buildBuckets(); drawStrip(a); drawLine(l, "msv", { h: 150, color: "primary", min: 100 }); drawLine(p, "onv", { h: 110, color: "tertiary", step: true, min: 3 });
+}
+function bindTooltip(wrap) {
+  const guide = $(".guide", wrap), tip = $(".tip", wrap);
+  const move = e => {
+    const r = wrap.getBoundingClientRect(), x = clamp(e.clientX - r.left, 0, r.width), padL = 38;
+    const idx = clamp(Math.floor((x - 0) / r.width * BK.length), 0, BK.length - 1), b = BK[idx]; if (!b) return;
+    guide.style.display = tip.style.display = "block"; guide.style.left = x + "px";
+    const st = { up: "Работал", degraded: "Нестабильно", down: "Не отвечал", none: "Нет данных", skip: "Нет данных (сбой монитора)" }[b.state];
+    tip.replaceChildren(el("b", { text: fmtAt(b.t0) }), el("div", { text: st + (b.n ? ` (${b.ok}/${b.n} проверок)` : "") }),
+      b.msv != null ? el("div", { text: "Ответ: " + Math.round(b.msv) + " мс" }) : null, b.onv != null ? el("div", { text: "Онлайн: " + b.onv }) : null);
+    const tw = tip.offsetWidth; tip.style.left = clamp(x + 14, 4, r.width - tw - 4) + "px"; tip.style.top = "8px";
+  };
+  wrap.addEventListener("pointermove", move); wrap.addEventListener("pointerdown", move);
+  wrap.addEventListener("pointerleave", () => { guide.style.display = tip.style.display = "none"; });
+}
+function renderChart() {
+  const box = $("#chartCard");
+  if (!S.data) { box.hidden = true; return; } box.hidden = false;
+  const seg = el("div", { class: "seg", role: "group", "aria-label": "Период" },
+    [[86400, "24 ч"], [7 * 86400, "7 дн"], [14 * 86400, "14 дн"]].map(([r, t]) => el("button", { "aria-pressed": String(S.range === r), onclick: () => { S.range = r; renderChart(); } }, t)));
+  const wrap = el("div", { class: "chart-wrap" }, el("div", { class: "guide" }), el("div", { class: "tip" }),
+    el("div", { class: "chart-label" }, el("span", { text: "Доступность" })), el("canvas", { id: "cvAvail", role: "img", "aria-label": "Доступность сервера по времени" }),
+    el("div", { class: "chart-label" }, el("span", { text: "Задержка ответа, мс" })), el("canvas", { id: "cvLat", role: "img", "aria-label": "График задержки ответа" }),
+    el("div", { class: "chart-label" }, el("span", { text: "Игроков онлайн" })), el("canvas", { id: "cvPl", role: "img", "aria-label": "График количества игроков" }));
+  box.replaceChildren(el("div", { class: "card-head" }, el("div", null, el("h2", { text: "История" }), el("p", { class: "sub", text: "Нажмите или проведите по графику, чтобы увидеть значения" })), seg),
+    el("div", { class: "charts" }, wrap),
+    el("div", { class: "legend" }, [["ok", "работал"], ["warn", "нестабильно"], ["err", "не отвечал"], ["outline-var", "нет данных"]].map(([c, t]) => el("span", null, Object.assign(el("i"), { style: `background:var(--${c})` }), t))));
+  bindTooltip(wrap); requestAnimationFrame(drawCharts);
+}
+
+/* ---- простои ---- */
+function incNode(inc, isOpen) {
+  const [ctitle, ctext, cicon] = CAUSE[inc.cause] || CAUSE.mixed, end = inc.end || (isOpen ? null : inc.last);
+  const dur = (inc.end || Date.now() / 1000) - inc.start, isDown = inc.type === "down";
+  const chips = [];
+  for (const [k, n] of Object.entries(inc.errs || {})) chips.push(el("span", { class: "chip" }, ic("sync_problem"), `${ERR_LABEL[k] || k} ×${n}`));
+  if (inc.players_before != null) chips.push(el("span", { class: "chip" }, ic("groups"), "Онлайн до сбоя: " + inc.players_before));
+  if (inc.peak_ms) chips.push(el("span", { class: "chip" }, ic("speed"), "Пик задержки: " + Math.round(inc.peak_ms) + " мс"));
+  if (inc.flaps) chips.push(el("span", { class: "chip warn" }, ic("swap_vert"), "Мерцание: " + inc.flaps + " " + plural(inc.flaps, ["раз", "раза", "раз"])));
+  if (inc.backup?.ok) chips.push(el("span", { class: "chip ok" }, ic("check"), "По резервному IP отвечал"));
+  if (inc.backup?.fail) chips.push(el("span", { class: "chip" }, ic("close"), "По резервному IP тоже нет"));
+  const d = el("details", { class: "inc " + inc.type, open: isOpen },
+    el("summary", null, el("div", { class: "lead" }, ic(isDown ? "power_off" : "network_check", "fill")),
+      el("div", { class: "tt" }, el("b", null, (isDown ? "Простой · " : "Нестабильная работа · ") + fmtDur(dur), isOpen ? el("span", { class: "badge-now", text: "идёт сейчас" }) : null),
+        el("span", { text: fmtRange(inc.start, end) })), ic("expand_more", "chev")),
+    el("div", { class: "body" }, el("h3", { text: ctitle }), el("p", { text: ctext }), chips.length ? el("div", { class: "chips" }, chips) : null,
+      el("div", { class: "note" }, ic("info"), el("span", { text: (inc.conf === "low" ? "Зафиксирован одной проверкой — мог быть кратковременный сетевой сбой. " : "") + "Это оценка по внешним признакам, время точно до ±5 минут. Настоящая причина падения (краш, ошибка мода) записана в логах сервера: latest.log и папка crash-reports." })))); 
+  return d;
+}
+function renderIncidents() {
+  const box = $("#incCard");
+  if (!S.data) { box.hidden = true; return; } box.hidden = false;
+  const d = S.data, all = [...(d.open ? [d.open] : []), ...[...d.incidents].reverse()], cut = Date.now() / 1000 - 14 * 86400;
+  const list = all.filter(i => (i.end || Date.now() / 1000) >= cut);
+  const downs = list.filter(i => i.type === "down").length, degr = list.length - downs;
+  const total = list.reduce((a, i) => a + ((i.end || Date.now() / 1000) - i.start), 0);
+  const head = el("div", { class: "card-head" }, el("div", null, el("h2", { text: "Журнал простоев" }), el("p", { class: "sub", text: "Падения и сбои за 14 дней и вероятная причина каждого" })));
+  if (!list.length) { box.replaceChildren(head, el("div", { class: "empty" }, ic("celebration", "fill"), el("b", { text: "Простоев не было" }), el("span", { text: "За последние 14 дней сервер ни разу не отвечал с ошибками." }))); return; }
+  const sum = el("div", { class: "summary" },
+    downs ? el("span", { class: "chip err" }, ic("power_off"), `${downs} ${plural(downs, ["простой", "простоя", "простоев"])}`) : null,
+    degr ? el("span", { class: "chip warn" }, ic("network_check"), `${degr} ${plural(degr, ["сбой", "сбоя", "сбоев"])} качества`) : null,
+    el("span", { class: "chip" }, ic("timer"), "Суммарно: " + fmtDur(total)));
+  const shown = list.slice(0, 15);
+  box.replaceChildren(head, sum, el("div", { class: "inc-list" }, shown.map((i, k) => incNode(i, i === d.open))),
+    list.length > shown.length ? el("p", { class: "sub", style: "margin-top:12px", text: `Показаны последние ${shown.length} из ${list.length}.` }) : null);
+}
+
+/* ---- игроки и информация ---- */
+function avatar(name) {
+  const a = el("div", { class: "av" });
+  const img = el("img", { src: `https://minotar.net/avatar/${encodeURIComponent(name)}/64`, alt: "", loading: "lazy", width: 40, height: 40 });
+  img.onerror = () => { a.replaceChildren(document.createTextNode(name[0]?.toUpperCase() || "?")); };
+  a.append(img); return a;
+}
+function renderPlayers() {
+  const v = view(), box = $("#plCard"), names = v.names || [], hidden = (v.online || 0) - names.length;
+  const head = el("div", { class: "card-head" }, el("div", null, el("h2", { text: "Игроки онлайн" }), el("p", { class: "sub", text: v.online != null ? `Сейчас на сервере: ${v.online}${v.max ? " из " + v.max : ""}` : "Нет данных" })));
+  if (!names.length) { box.replaceChildren(head, el("div", { class: "empty" }, ic("person_off"), el("b", { text: v.online ? "Ники скрыты сервером" : "Сейчас никого нет" }), el("span", { text: v.online ? "Сервер сообщает число игроков, но не показывает список." : "Загляните позже или зайдите сами." }))); return; }
+  box.replaceChildren(head, el("div", { class: "players" }, names.map(n => el("div", { class: "pl" }, avatar(n), el("span", { class: "n", text: n })))),
+    hidden > 0 ? el("div", { class: "note", style: "margin-top:12px" }, ic("visibility_off"), el("span", { text: `Ещё ${hidden} ${plural(hidden, ["игрок не виден", "игрока не видны", "игроков не видны"])}: сервер отдаёт в списке ограниченное число ников.` })) : null);
+}
+function renderInfo() {
+  const v = view(), i = v.info, d = S.data, box = $("#infoCard"), rows = [];
+  const row = (k, val) => { if (val == null || val === "" || (Array.isArray(val) && !val.length)) return; rows.push(el("div", null, el("dt", { text: k }), el("dd", null, val))); };
+  const mono = t => el("span", { class: "mono", text: t });
+  row("Адрес", mono(v.host)); row("Порт", mono(String(v.port)));
+  row("IP-адрес", i.ip || S.live?.ip ? mono(i.ip || S.live.ip) : null);
+  if (i.geo) {
+    row("Хостинг / провайдер", i.geo.isp + (i.geo.org && i.geo.org !== i.geo.isp ? " (" + i.geo.org + ")" : ""));
+    row("Сеть (ASN)", i.geo.as);
+    row("Расположение", [i.geo.city, i.geo.regionName, i.geo.country].filter(Boolean).join(", "));
+  }
+  row("Версия", v.version ? v.version + (v.protocol ? " · протокол " + v.protocol : "") : null);
+  row("ПО сервера", S.live?.software);
+  row("Макс. игроков", v.max != null ? String(v.max) : null);
+  row("Подписанный чат", i.secure_chat == null ? null : i.secure_chat ? "Требуется" : "Не требуется");
+  const mods = S.live?.mods?.length ? S.live.mods : i.mods;
+  if (mods?.length) row("Моды в ответе сервера (" + mods.length + ")", el("div", { class: "mods" }, mods.slice(0, 60).map(m => el("span", { class: "chip", text: m }))));
+  if (d?.extra_ports) row("Доп. сервисы", `${d.extra_ports.open} из ${d.extra_ports.total} доступны`);
+  if (i.extra_fields?.length) row("Прочие поля ответа", i.extra_fields.join(", "));
+  row("Данные собраны", d ? fmtAt(d.generated) : null);
+  box.replaceChildren(el("div", { class: "card-head" }, el("div", null, el("h2", { text: "О сервере" }), el("p", { class: "sub", text: "Всё, что сервер публично сообщает при подключении" }))),
+    el("dl", { class: "kv" }, rows),
+    el("div", { class: "note", style: "margin-top:12px" }, ic("lock"), el("span", { text: "Недоступно снаружи: TPS, нагрузка CPU и памяти, логи, реальный список модов и причина краша. Это видно только в панели хостинга или консоли сервера." })));
+}
+function renderBanner() {
+  const b = $("#banner"), d = S.data; b.hidden = true;
+  if (d?.generated && Date.now() / 1000 - d.generated > 25 * 60) {
+    b.hidden = false; b.className = "banner"; b.replaceChildren(ic("schedule"), el("span", { text: `Монитор не обновлял данные уже ${fmtDur(Date.now() / 1000 - d.generated)}. Проверьте вкладку Actions в репозитории: расписание GitHub иногда отстаёт или отключается.` }));
+  } else if (d?.current?.monitor_issue) {
+    b.hidden = false; b.className = "banner"; b.replaceChildren(ic("cloud_off"), el("span", { text: "У монитора была проблема с сетью в последней проверке, поэтому этот отрезок не учитывается как простой сервера." }));
+  }
+}
+function renderSetup() {
+  const box = $("#setup"); box.hidden = !S.err; if (!S.err) return;
+  const noRepo = S.err === "norepo";
+  box.className = "card setup";
+  box.replaceChildren(el("h2", { text: noRepo ? "Не указан репозиторий" : "Данные ещё не собраны" }),
+    el("p", { class: "sub", text: noRepo ? "Страница открыта не с github.io, поэтому нужно прописать репозиторий вручную." : "Монитор ещё не сделал первую запись. Пока показаны только живые данные." }),
+    el("ol", null,
+      noRepo ? el("li", null, "В ", el("code", { text: "config.json" }), " укажите ", el("code", { text: '"repo": "ваш-логин/имя-репозитория"' }), ".") : null,
+      el("li", null, "Откройте вкладку ", el("b", { text: "Actions" }), " в репозитории и включите workflows, если GitHub попросит."),
+      el("li", null, "Выберите ", el("b", { text: "monitor" }), " → ", el("b", { text: "Run workflow" }), ": первая запись появится через минуту."),
+      el("li", null, "Дальше он работает сам примерно раз в 5 минут и копит историю простоев.")));
+}
+function renderFoot() {
+  const repoLink = S.repo ? el("a", { href: "https://github.com/" + S.repo, target: "_blank", rel: "noopener", text: S.repo }) : null;
+  $("#foot").replaceChildren(
+    el("div", null, "Данные собирает GitHub Actions примерно раз в 5 минут, поэтому на графиках шаг до 5 минут. Кнопка «Проверить сейчас» берёт данные у сервиса mcsrvstat.us (кэш до 5 минут)."),
+    el("div", null, "Причины простоев определяются по типу ошибок соединения и являются оценкой, а не диагнозом.", repoLink ? [" Репозиторий: ", repoLink] : ""));
+}
+function renderAll() { renderBanner(); renderHero(); renderStats(); renderSetup(); renderChart(); renderIncidents(); renderPlayers(); renderInfo(); renderFoot(); }
+
+/* ============ запуск ============ */
+function initUI() {
+  addRipples();
+  const sw = $("#swatches");
+  PRESETS.forEach(c => sw.append(el("button", { class: "swatch", "data-c": c, "aria-label": "Цвет " + c, "aria-pressed": "false", style: `background:${c}`, onclick: () => { T.seed = c; store.set("seed", c); applyTheme(); } })));
+  $("#seedAuto").onclick = () => { T.seed = "auto"; store.set("seed", "auto"); applyTheme(); snack("Цвет взят из иконки сервера"); };
+  $("#seedCustom").oninput = e => { T.seed = e.target.value; store.set("seed", T.seed); applyTheme(); };
+  document.querySelectorAll("#modeSeg button").forEach(b => b.onclick = () => { T.mode = b.dataset.mode; store.set("mode", T.mode); applyTheme(); });
+  $("#btnPalette").onclick = () => $("#dlg").showModal(); $("#dlgClose").onclick = () => $("#dlg").close();
+  $("#dlg").addEventListener("click", e => { if (e.target.id === "dlg") e.target.close(); });
+  $("#btnTheme").onclick = () => { T.mode = { auto: "light", light: "dark", dark: "auto" }[T.mode]; store.set("mode", T.mode); applyTheme(); snack("Тема: " + { auto: "как в системе", light: "светлая", dark: "тёмная" }[T.mode]); };
+  $("#btnReload").onclick = async e => { const b = e.currentTarget; b.classList.add("spin"); await loadData(); renderAll(); b.classList.remove("spin"); snack(S.err ? "Данных пока нет" : "Данные обновлены"); };
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => T.mode === "auto" && applyTheme());
+  let rt; new ResizeObserver(() => { clearTimeout(rt); rt = setTimeout(drawCharts, 80); }).observe(document.body);
+}
+async function applyAutoSeed() {
+  const ico = view().icon; if (!ico) return;
+  const c = await seedFromIcon(ico); if (c && c !== T.autoSeed) { T.autoSeed = c; if (T.seed === "auto") applyTheme(); }
+}
+(async function main() {
+  applyTheme(); initUI();
+  await loadConfig(); await loadData(); renderAll(); applyTheme(); applyAutoSeed();
+  if (S.err) runLive();                              // данных монитора ещё нет: показываем хотя бы живые
+  setInterval(async () => { await loadData(); renderAll(); applyAutoSeed(); }, 120000);
+  setInterval(() => { renderBanner(); renderHero(); }, 30000);
+})();
+</script>
+</body>
+</html>
