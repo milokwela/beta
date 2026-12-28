@@ -245,9 +245,9 @@ def main() -> int:
         assert flatten_text({"text": "Hi", "extra": [{"text": "!"}]}) == "Hi!"
         p = update_playtime({}, ["Alex"], 1000, 0)
         p = update_playtime(p, ["Alex"], 1300, 1000)
-        assert p["Alex"]["seconds"] == 0
-        p = update_playtime(p, ["Alex"], 1600, 1300)
         assert p["Alex"]["seconds"] == 300
+        p = update_playtime(p, ["Alex"], 1600, 1300)
+        assert p["Alex"]["seconds"] == 600
         assert uptime_for([[1000, 1, 1], [1300, 0, 1]], 3600, 1300) == 50.0
         print("monitor self-test: OK")
         return 0
