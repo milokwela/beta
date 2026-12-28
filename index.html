@@ -14,15 +14,15 @@
 <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,0..1,0&display=swap" rel="stylesheet">
 <style>
 :root{
-  /* значения по умолчанию (розовые), дальше их заменяет JS (динамическая палитра) */
-  --primary:#b4004e; --on-primary:#fff; --primary-c:#ffd9e2; --on-primary-c:#3e001d;
-  --secondary-c:#f5dde2; --on-secondary-c:#2b151a; --tertiary:#7d5635; --tertiary-c:#ffdcbd; --on-tertiary-c:#2b1700;
-  --bg:#fff8f8; --on-surface:#201a1b; --on-surface-var:#514346; --outline:#847376; --outline-var:#d6c2c5;
-  --sc-lowest:#fff; --sc-low:#fff0f1; --sc:#fbeaec; --sc-high:#f5e4e6; --sc-highest:#efdee0;
+  /* Material 3: спокойная лавандовая база; активная палитра задаётся JS */
+  --primary:#6750a4; --on-primary:#fff; --primary-c:#eaddff; --on-primary-c:#21005d;
+  --secondary-c:#e8def8; --on-secondary-c:#1d192b; --tertiary:#625b71; --tertiary-c:#e8def8; --on-tertiary-c:#1d192b;
+  --bg:#faf7ff; --on-surface:#1d1b20; --on-surface-var:#49454f; --outline:#79747e; --outline-var:#cac4d0;
+  --sc-lowest:#fff; --sc-low:#f4f0fa; --sc:#eee8f5; --sc-high:#e8e1ef; --sc-highest:#e2dce8;
   --ok:#1b6b2f; --ok-c:#b5f1bb; --on-ok-c:#002108;
   --warn:#8a5100; --warn-c:#ffddb0; --on-warn-c:#2b1700;
   --err:#ba1a1a; --err-c:#ffdad6; --on-err-c:#410002;
-  --r-xl:32px; --r-l:24px; --r-m:16px; --r-s:12px;
+  --r-xl:28px; --r-l:22px; --r-m:16px; --r-s:12px;
   --ease:cubic-bezier(.2,0,0,1);
   --px-font:"Press Start 2P","Roboto Flex",ui-monospace,monospace;
   color-scheme:light;
@@ -431,7 +431,7 @@ function addRipples() {
 }
 
 /* ============ динамическая палитра (Material You) ============ */
-const PRESETS = ["#e8478b", "#ff6fa8", "#c2185b", "#f48fb1", "#d946ef", "#8b5cf6", "#3b82f6", "#4c8c4a"];
+const PRESETS = ["#8b5cf6", "#e8478b", "#ff6fa8", "#c2185b", "#d946ef", "#3b82f6", "#4c8c4a"];
 const store = { get: (k, d) => { try { return localStorage.getItem(k) ?? d; } catch { return d; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
 const T = { seed: store.get("seed", PRESETS[0]), mode: store.get("mode", "auto"), autoSeed: null, px: store.get("px", "1") === "1", petals: store.get("petals", "1") === "1" };
 const curSeed = () => T.seed === "auto" ? (T.autoSeed || PRESETS[0]) : T.seed;
@@ -852,24 +852,34 @@ function renderPlayers() {
 }
 function renderPlaytime() {
   const box = $("#ptCard"), d = S.data, pt = d?.playtime || {};
-  const rows = Object.entries(pt).map(([name, r]) => ({ name, seconds: r.seconds || 0, online: !!r.online, first: r.first_seen }))
-    .sort((a, b) => b.seconds - a.seconds);
-  const head = el("div", { class: "card-head" }, el("div", null, el("h2", { text: "Время на сервере" }),
-    el("p", { class: "sub", text: "Считается с момента запуска этого монитора, пока игрок виден в списке онлайн" })));
+  const rows = Object.entries(pt).map(([name, r]) => ({
+    name, seconds: Math.max(0, Number(r.seconds) || 0), online: !!r.online,
+    first: Number(r.first_seen) || null
+  })).sort((a, b) => b.seconds - a.seconds);
+  const head = el("div", { class: "card-head" }, el("div", null,
+    el("h2", { text: "Активность игроков" }),
+    el("p", { class: "sub", text: "Накопленное время по никам, которые сервер показывает в списке игроков" })));
   if (!d) { box.hidden = true; return; } box.hidden = false;
   if (!rows.length) {
-    box.replaceChildren(head, el("div", { class: "empty" }, ic("timer"), el("b", { text: "Пока нет данных" }),
-      el("span", { text: "Как только кто-то зайдёт на сервер и монитор его увидит, здесь появится счётчик." })));
+    box.replaceChildren(head, el("div", { class: "empty" }, ic("timer"), el("b", { text: "Сбор активности запущен" }),
+      el("span", { text: "После первых успешных проверок сервера здесь появятся замеченные игроки и начнёт накапливаться время." })));
     return;
   }
-  const earliest = Math.min(...rows.map(r => r.first).filter(Boolean));
+  const earliestValues = rows.map(r => r.first).filter(Number.isFinite);
+  const earliest = earliestValues.length ? Math.min(...earliestValues) : Number(d.generated) || Date.now() / 1000;
+  const totalSeconds = rows.reduce((sum, r) => sum + r.seconds, 0);
+  const onlineCount = rows.filter(r => r.online).length;
+  const summary = el("div", { class: "summary" },
+    el("span", { class: "chip" }, ic("groups"), `Учтено игроков: ${rows.length}`),
+    el("span", { class: "chip ok" }, ic("person"), `Сейчас отмечено онлайн: ${onlineCount}`),
+    el("span", { class: "chip" }, ic("schedule"), `Суммарно: ${fmtDur(totalSeconds)}`));
   const list = el("div", { class: "pt-list" }, rows.slice(0, 25).map((r, i) => el("div", { class: "pt-row" },
     el("div", { class: "pt-rank", text: String(i + 1) }), avatar(r.name),
     el("div", { class: "pt-name" }, r.name, r.online ? el("span", { class: "pt-dot", title: "сейчас онлайн" }) : null),
     el("div", { class: "pt-time", text: fmtDur(r.seconds) }))));
-  box.replaceChildren(head, list,
+  box.replaceChildren(head, summary, list,
     el("div", { class: "note", style: "margin-top:12px" }, ic("info"),
-      el("span", { text: `Отсчёт идёт с ${fmtAt(earliest)}. Точность — по интервалу проверки монитора (обычно несколько минут), а не поминутно: это не игровая статистика, а оценка по тому, виден ли игрок в онлайне на момент каждой проверки.` })));
+      el("span", { text: `Наблюдение ведётся с ${fmtAt(earliest)}. Время рассчитывается между автоматическими проверками примерно раз в 5 минут и ограничивается видимыми никами из ответа сервера. Это оценка активности, а не точная игровая статистика.` })));
 }
 function renderInfo() {
   const v = view(), i = v.info, d = S.data, box = $("#infoCard"), rows = [];
