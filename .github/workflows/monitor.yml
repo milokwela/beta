@@ -28,6 +28,11 @@ jobs:
             echo "Первый запуск: истории ещё нет"
           fi
 
+      - name: Проверить код монитора
+        run: |
+          python3 -m py_compile monitor/monitor.py
+          python3 monitor/monitor.py --self-test
+
       - name: Проверить сервер
         env:
           BACKUP_IP: ${{ secrets.BACKUP_IP }}        # необязательно
