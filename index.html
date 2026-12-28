@@ -203,6 +203,22 @@ dialog h2{margin:0 0 16px;font-size:24px;font-weight:500}
 [hidden]{display:none!important}
 .appbar .brand .logo{color:var(--on-primary-c)}
 #petals{position:fixed;inset:0;width:100%;height:100%;z-index:15;pointer-events:none}
+.appbar{position:relative}.appbar::after{content:"✦  ❄  ✧  ❄  ✦";position:absolute;left:50%;bottom:-1px;transform:translateX(-50%);font-size:10px;letter-spacing:7px;color:#9fc9f5;opacity:.72;pointer-events:none;white-space:nowrap}
+.season-strip{margin:8px 0 14px;padding:10px 16px;border:1px solid color-mix(in srgb,#8bbde8 36%,var(--outline-var));border-radius:18px;background:linear-gradient(110deg,color-mix(in srgb,#477fb4 13%,var(--sc)),color-mix(in srgb,#f0c978 12%,var(--sc)));display:flex;align-items:center;justify-content:space-between;gap:10px;color:var(--on-surface);font-size:13px}
+.season-strip span:first-child,.season-strip span:last-child{color:#d7ad59;font-size:17px}
+.analytics-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:16px}
+.analytics-tile{background:var(--sc);border-radius:18px;padding:14px;min-width:0}
+.analytics-tile .n{font-size:25px;font-weight:750;letter-spacing:-.7px;font-variant-numeric:tabular-nums}
+.analytics-tile .l{font-size:12px;color:var(--on-surface-var);margin-top:4px}
+.daily-bars{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:7px;align-items:end;height:112px;margin:12px 0 6px}
+.daily-col{height:100%;display:flex;flex-direction:column;justify-content:end;align-items:center;gap:5px;min-width:0}
+.daily-col .bar{width:100%;max-width:28px;min-height:3px;border-radius:8px 8px 3px 3px;background:linear-gradient(180deg,#d8b66a,#78a9d8);box-shadow:0 2px 8px #6d9fc533}
+.daily-col .day{font-size:10px;color:var(--on-surface-var)}.daily-col .val{font-size:10px;font-weight:650;font-variant-numeric:tabular-nums}
+.pt-row{gap:9px}.pt-meta{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
+.pt-meta .hint{font-size:11px;color:var(--on-surface-var);font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pt-name{flex:none;max-width:100%}.pt-time{min-width:60px;text-align:right}
+@media(min-width:620px){.analytics-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:420px){.analytics-tile{padding:11px}.analytics-tile .n{font-size:21px}.pt-row{gap:7px;padding-right:10px}.pt-meta .hint{font-size:10px}}
 
 /* ---- подпись статуса, загрузка ---- */
 .hero.loading .loadbar{position:relative;height:16px;background:#0003;box-shadow:inset 0 0 0 2px #000;overflow:hidden;z-index:1}
@@ -315,6 +331,7 @@ body.px::-webkit-scrollbar-thumb{background:var(--primary);box-shadow:inset 2px 
 
 <main id="main">
   <div id="banner" hidden></div>
+  <div class="season-strip"><span>✦</span><span>Зимний режим · снежная атмосфера и итоги активности сервера</span><span>❄</span></div>
   <section id="hero" class="hero" aria-live="polite"></section>
   <section class="card" id="hud" hidden></section>
   <section class="stats" id="stats"></section>
@@ -326,6 +343,7 @@ body.px::-webkit-scrollbar-thumb{background:var(--primary);box-shadow:inset 2px 
     <section class="card" id="infoCard"></section>
   </div>
   <section class="card" id="ptCard"></section>
+  <section class="card" id="analyticsCard"></section>
 </main>
 
 <canvas id="petals" aria-hidden="true"></canvas>
@@ -345,7 +363,7 @@ body.px::-webkit-scrollbar-thumb{background:var(--primary);box-shadow:inset 2px 
     <label class="btn outlined" style="cursor:pointer"><span class="ms">colorize</span>Свой<input type="color" id="seedCustom" style="position:absolute;opacity:0;inset:0;width:100%;height:100%;cursor:pointer"></label>
   </div>
   <div class="dlg-row sw-row"><label class="switch"><input type="checkbox" id="swPx"><span class="track"></span><span>Пиксельный стиль Minecraft</span></label></div>
-  <div class="dlg-row sw-row"><label class="switch"><input type="checkbox" id="swPetals"><span class="track"></span><span>Падающие лепестки сакуры</span></label></div>
+  <div class="dlg-row sw-row"><label class="switch"><input type="checkbox" id="swPetals"><span class="track"></span><span>Новогодний снегопад</span></label></div>
   <div class="dlg-actions"><button class="btn filled" id="dlgClose">Готово</button></div>
 </dialog>
 
@@ -516,17 +534,17 @@ const Petals = {
   stop() { this.on = false; cancelAnimationFrame(this.raf); if (this.x) this.x.clearRect(0, 0, this.cv.width, this.cv.height); },
   resize() { if (!this.cv) return; const d = devicePixelRatio || 1; this.cv.width = innerWidth * d; this.cv.height = innerHeight * d; this.x.setTransform(d, 0, 0, d, 0, 0); },
   mk(init) {
-    return { x: Math.random() * innerWidth, y: init ? Math.random() * innerHeight : -12, s: 4 + (Math.random() * 5 | 0), vy: 18 + Math.random() * 28, ph: Math.random() * 6.28,
-      sw: 20 + Math.random() * 30, sp: .6 + Math.random() * .8, r: Math.random() * 6.28, vr: (Math.random() - .5) * 2, a: .55 + Math.random() * .4,
-      c: ["#ffb7d5", "#ff9ec6", "#ffd1e6", "#f78fb9"][Math.random() * 4 | 0] };
+    return { x: Math.random() * innerWidth, y: init ? Math.random() * innerHeight : -12, s: 1.5 + Math.random() * 3.5, vy: 16 + Math.random() * 24, ph: Math.random() * 6.28,
+      sw: 12 + Math.random() * 24, sp: .4 + Math.random() * .7, a: .32 + Math.random() * .5,
+      c: ["#ffffff", "#d9efff", "#b8d8f4", "#f4dfaa"][Math.random() * 4 | 0] };
   },
   step(dt) {
     const x = this.x; x.clearRect(0, 0, innerWidth, innerHeight);
     for (const p of this.items) {
-      p.y += p.vy * dt; p.ph += p.sp * dt; p.x += Math.sin(p.ph) * p.sw * dt + 8 * dt; p.r += p.vr * dt;
-      if (p.y > innerHeight + 12 || p.x > innerWidth + 24) { Object.assign(p, this.mk(false)); p.x = Math.random() * innerWidth; }
-      x.save(); x.translate(p.x, p.y); x.rotate(Math.round(p.r / (Math.PI / 4)) * (Math.PI / 4)); x.globalAlpha = p.a; x.fillStyle = p.c;
-      x.fillRect(-p.s / 2, -p.s / 2, p.s, Math.max(3, p.s * .7 | 0)); x.restore();
+      p.y += p.vy * dt; p.ph += p.sp * dt; p.x += Math.sin(p.ph) * p.sw * dt;
+      if (p.y > innerHeight + 12) { Object.assign(p, this.mk(false)); p.x = Math.random() * innerWidth; }
+      x.save(); x.globalAlpha = p.a; x.fillStyle = p.c; x.shadowColor = p.c; x.shadowBlur = 5;
+      x.beginPath(); x.arc(p.x, p.y, p.s, 0, Math.PI * 2); x.fill(); x.restore();
     }
   }
 };
@@ -854,32 +872,71 @@ function renderPlaytime() {
   const box = $("#ptCard"), d = S.data, pt = d?.playtime || {};
   const rows = Object.entries(pt).map(([name, r]) => ({
     name, seconds: Math.max(0, Number(r.seconds) || 0), online: !!r.online,
-    first: Number(r.first_seen) || null
+    first: Number(r.first_seen) || null, sessions: Math.max(0, Number(r.sessions) || 0),
+    last: Number(r.last_seen) || 0
   })).sort((a, b) => b.seconds - a.seconds);
   const head = el("div", { class: "card-head" }, el("div", null,
-    el("h2", { text: "Активность игроков" }),
-    el("p", { class: "sub", text: "Накопленное время по никам, которые сервер показывает в списке игроков" })));
+    el("h2", { text: "Рейтинг игроков" }),
+    el("p", { class: "sub", text: "Время в игре и замеченные входы по никам, которые сервер раскрывает" })));
   if (!d) { box.hidden = true; return; } box.hidden = false;
   if (!rows.length) {
-    box.replaceChildren(head, el("div", { class: "empty" }, ic("timer"), el("b", { text: "Сбор активности запущен" }),
-      el("span", { text: "После первых успешных проверок сервера здесь появятся замеченные игроки и начнёт накапливаться время." })));
+    box.replaceChildren(head, el("div", { class: "empty" }, ic("timer"), el("b", { text: "Статистика собирается" }),
+      el("span", { text: "Когда сервер покажет хотя бы один ник, появятся время игры, количество сессий и рейтинг." })));
     return;
   }
   const earliestValues = rows.map(r => r.first).filter(Number.isFinite);
   const earliest = earliestValues.length ? Math.min(...earliestValues) : Number(d.generated) || Date.now() / 1000;
   const totalSeconds = rows.reduce((sum, r) => sum + r.seconds, 0);
-  const onlineCount = rows.filter(r => r.online).length;
+  const totalSessions = rows.reduce((n, r) => n + r.sessions, 0);
   const summary = el("div", { class: "summary" },
-    el("span", { class: "chip" }, ic("groups"), `Учтено игроков: ${rows.length}`),
-    el("span", { class: "chip ok" }, ic("person"), `Сейчас отмечено онлайн: ${onlineCount}`),
-    el("span", { class: "chip" }, ic("schedule"), `Суммарно: ${fmtDur(totalSeconds)}`));
-  const list = el("div", { class: "pt-list" }, rows.slice(0, 25).map((r, i) => el("div", { class: "pt-row" },
+    el("span", { class: "chip" }, ic("groups"), "Уникальных ников: " + rows.length),
+    el("span", { class: "chip ok" }, ic("login"), "Входов замечено: " + totalSessions),
+    el("span", { class: "chip" }, ic("schedule"), "Учтённое время: " + fmtDur(totalSeconds)));
+  const list = el("div", { class: "pt-list" }, rows.slice(0, 30).map((r, i) => el("div", { class: "pt-row" },
     el("div", { class: "pt-rank", text: String(i + 1) }), avatar(r.name),
-    el("div", { class: "pt-name" }, r.name, r.online ? el("span", { class: "pt-dot", title: "сейчас онлайн" }) : null),
+    el("div", { class: "pt-meta" },
+      el("div", { class: "pt-name" }, r.name, r.online ? el("span", { class: "pt-dot", title: "сейчас онлайн" }) : null),
+      el("span", { class: "hint", text: r.sessions + " " + plural(r.sessions, ["вход", "входа", "входов"]) + " · был " + (r.last ? ago(r.last) : "—") })),
     el("div", { class: "pt-time", text: fmtDur(r.seconds) }))));
   box.replaceChildren(head, summary, list,
     el("div", { class: "note", style: "margin-top:12px" }, ic("info"),
-      el("span", { text: `Наблюдение ведётся с ${fmtAt(earliest)}. Время рассчитывается между автоматическими проверками примерно раз в 5 минут и ограничивается видимыми никами из ответа сервера. Это оценка активности, а не точная игровая статистика.` })));
+      el("span", { text: "Сбор ников ведётся с " + fmtAt(earliest) + ". Входы и время считаются по интервалам мониторинга (около 5 минут), поэтому короткие сессии могут не попасть в учёт. Если сервер скрывает список ников, личная статистика за этот интервал не обновляется." })));
+}
+function renderAnalytics() {
+  const box = $("#analyticsCard"), d = S.data, a = d?.player_analytics || {};
+  if (!d) { box.hidden = true; return; } box.hidden = false;
+  const tile = (value, label) => el("div", { class: "analytics-tile" },
+    el("div", { class: "n", text: value }), el("div", { class: "l", text: label }));
+  const daily = Array.isArray(a.daily) ? a.daily.slice(-7) : [];
+  const maxJoins = Math.max(1, ...daily.map(x => Number(x.joins) || 0));
+  const bars = daily.map(x => {
+    const n = Number(x.joins) || 0;
+    const date = new Date(String(x.day) + "T00:00:00Z");
+    const day = new Intl.DateTimeFormat("ru-RU", { day: "numeric", month: "short", timeZone: "UTC" }).format(date);
+    const bar = el("div", { class: "bar" });
+    bar.style.height = Math.max(3, n / maxJoins * 68) + "px";
+    return el("div", { class: "daily-col", title: day + ": " + n + " входов" },
+      el("span", { class: "val", text: String(n) }), bar, el("span", { class: "day", text: day }));
+  });
+  const head = el("div", { class: "card-head" }, el("div", null,
+    el("h2", { text: "Итоги активности" }),
+    el("p", { class: "sub", text: "Сводка посещений, входов и пиков онлайна по сохранённым проверкам" })));
+  const tiles = el("div", { class: "analytics-grid" },
+    tile(String(a.unique_players || 0), "Уникальных игроков с видимыми никами"),
+    tile(String(a.total_joins || 0), "Замеченных входов"),
+    tile(String(a.active_24h || 0), "Активны за 24 часа"),
+    tile(String(a.peak_online || 0), "Максимум онлайн за всё наблюдение"));
+  const dailyCard = el("div", null,
+    el("div", { class: "card-head" }, el("div", null,
+      el("h3", { text: "Входы за последние дни" }),
+      el("p", { class: "sub", text: "Новые сессии по видимым никам, время UTC" }))),
+    daily.length ? el("div", { class: "daily-bars" }, bars) :
+      el("div", { class: "empty" }, "История входов начнёт заполняться после появления видимых ников."));
+  const note = el("div", { class: "note", style: "margin-top:14px" }, ic("info"),
+    el("span", { text: a.names_visible === false ?
+      "Сейчас сервер не раскрывает список игроков. Общий онлайн можно видеть, но точные ники и входы за этот период не определить." :
+      "Статистика фиксирует только игроков, чьи ники сервер отдаёт в публичном статусе. Для полной истории посещений нужен доступ к логам или плагину сервера." }));
+  box.replaceChildren(head, tiles, dailyCard, note);
 }
 function renderInfo() {
   const v = view(), i = v.info, d = S.data, box = $("#infoCard"), rows = [];
@@ -930,10 +987,10 @@ function renderSetup() {
 function renderFoot() {
   const repoLink = S.repo ? el("a", { href: "https://github.com/" + S.repo, target: "_blank", rel: "noopener", text: S.repo }) : null;
   $("#foot").replaceChildren(
-    el("div", null, "Данные собирает GitHub Actions примерно раз в 5 минут, поэтому на графиках шаг до 5 минут. Кнопка «Проверить сейчас» берёт данные у сервиса mcsrvstat.us (кэш до 5 минут)."),
+    el("div", null, "Данные собирает GitHub Actions примерно раз в 5 минут. Счётчики входов и времени — оценка по видимым никам, а не серверная игровая телеметрия. Резервный статус берётся у mcsrvstat.us."),
     el("div", null, "Причины простоев определяются по типу ошибок соединения и являются оценкой, а не диагнозом.", repoLink ? [" Репозиторий: ", repoLink] : ""));
 }
-function renderAll() { renderBanner(); renderHero(); renderHud(); renderStats(); renderSetup(); renderChart(); renderIncidents(); renderPlayers(); renderPlaytime(); renderInfo(); renderFoot(); }
+function renderAll() { renderBanner(); renderHero(); renderHud(); renderStats(); renderSetup(); renderChart(); renderIncidents(); renderPlayers(); renderPlaytime(); renderAnalytics(); renderInfo(); renderFoot(); }
 
 /* ============ запуск ============ */
 function initUI() {
