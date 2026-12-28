@@ -316,6 +316,50 @@ body.px::-webkit-scrollbar-thumb{background:var(--primary);box-shadow:inset 2px 
   .kv>div{grid-template-columns:1fr;gap:2px}
   .btn{padding:0 18px}
 }
+
+/* Compact layout: keep the essential status visible and tuck long details away. */
+#main{max-width:900px;margin-inline:auto;padding:12px 14px 28px;gap:10px}
+.season-strip{margin:2px 0 4px;padding:7px 12px;min-height:32px;font-size:12px;border-radius:14px}
+.hero{padding:16px!important;gap:12px!important}
+.hero .srv-icon{width:58px!important;height:58px!important}
+.hero .big{font-size:21px!important}
+.hero-actions{gap:8px!important}
+.hero-actions .btn{min-height:38px!important;padding:8px 12px!important}
+.stats{gap:8px!important;margin:0!important}
+.stat{padding:10px!important;min-height:68px!important;border-radius:16px!important}
+.stat .v{font-size:19px!important}
+.card{padding:14px!important;border-radius:18px!important}
+.card-head{margin-bottom:10px!important}
+.analytics-grid{gap:8px!important;margin-bottom:10px!important}
+.analytics-tile{padding:10px!important;border-radius:14px!important}
+.analytics-tile .n{font-size:21px!important}
+.daily-bars{height:82px!important;margin:8px 0 2px!important}
+.fold{border:1px solid var(--outline-var);border-radius:17px;background:var(--surface);overflow:hidden}
+.fold>summary{list-style:none;display:flex;align-items:center;gap:8px;padding:13px 15px;cursor:pointer;min-height:48px}
+.fold>summary::-webkit-details-marker{display:none}
+.fold>summary::after{content:"＋";margin-left:auto;color:var(--on-surface-var);font-size:17px}
+.fold[open]>summary::after{content:"−"}
+.fold>summary span{font-size:14px;font-weight:650;color:var(--on-surface)}
+.fold>summary small{font-size:11px;color:var(--on-surface-var);margin-left:auto;margin-right:8px;text-align:right}
+.fold[open]>summary small{display:none}
+.fold>.card{border:0;border-radius:0;padding:4px 14px 14px!important;background:transparent;box-shadow:none}
+.fold[open]{padding-bottom:2px}
+#chartCard .charts{gap:8px!important}
+#chartCard .chart-wrap{min-height:0!important}
+#incCard .inc-list{max-height:300px;overflow:auto}
+#ptCard .pt-list{max-height:360px;overflow:auto}
+#infoCard dl{gap:6px!important}
+@media(max-width:520px){
+ #main{padding:8px 10px 22px;gap:8px}
+ .hero{padding:13px!important}
+ .hero .srv-icon{width:48px!important;height:48px!important}
+ .stats{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+ .stat{min-height:62px!important}
+ .fold>summary{padding:11px 12px}
+ .fold>summary small{font-size:10px}
+ .analytics-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+
 </style>
 </head>
 <body>
@@ -331,19 +375,17 @@ body.px::-webkit-scrollbar-thumb{background:var(--primary);box-shadow:inset 2px 
 
 <main id="main">
   <div id="banner" hidden></div>
-  <div class="season-strip"><span>✦</span><span>Зимний режим · снежная атмосфера и итоги активности сервера</span><span>❄</span></div>
+  <div class="season-strip"><span>✦</span><span>Зимний статус сервера</span><span>❄</span></div>
   <section id="hero" class="hero" aria-live="polite"></section>
   <section class="card" id="hud" hidden></section>
   <section class="stats" id="stats"></section>
   <section class="card" id="setup" hidden></section>
-  <section class="card" id="chartCard"></section>
-  <section class="card" id="incCard"></section>
-  <div class="two">
-    <section class="card" id="plCard"></section>
-    <section class="card" id="infoCard"></section>
-  </div>
-  <section class="card" id="ptCard"></section>
   <section class="card" id="analyticsCard"></section>
+  <details class="fold"><summary><span>Графики и история</span><small>Доступность · задержка · онлайн</small></summary><section class="card" id="chartCard"></section></details>
+  <details class="fold"><summary><span>Активность игроков</span><small>Рейтинг и время в игре</small></summary><section class="card" id="ptCard"></section></details>
+  <details class="fold"><summary><span>Игроки сейчас</span><small>Кто находится на сервере</small></summary><section class="card" id="plCard"></section></details>
+  <details class="fold"><summary><span>Сбои и простои</span><small>История доступности</small></summary><section class="card" id="incCard"></section></details>
+  <details class="fold"><summary><span>Информация о сервере</span><small>Адрес, версия, сеть и параметры</small></summary><section class="card" id="infoCard"></section></details>
 </main>
 
 <canvas id="petals" aria-hidden="true"></canvas>
