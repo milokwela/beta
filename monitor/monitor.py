@@ -212,6 +212,7 @@ def uptime_for(samples: list[list[Any]], seconds: int, now: int) -> float | None
 
 
 def update_playtime(previous: dict[str, Any], names: list[str] | None, now: int, previous_time: int) -> dict[str, Any]:
+    """Track only player names actually exposed by the server status response."""
     result: dict[str, Any] = {}
     for name, old in previous.items():
         if isinstance(name, str) and isinstance(old, dict):
@@ -220,22 +221,69 @@ def update_playtime(previous: dict[str, Any], names: list[str] | None, now: int,
     if names is not None:
         visible = {str(n).strip() for n in names if str(n).strip()}
         for name, record in result.items():
-            if record.get("online") is True:
+            was_online = record.get("online") is True
+            if was_online:
                 record["seconds"] = max(0, int(record.get("seconds", 0))) + elapsed
-            record["online"] = name in visible
+            if was_online and name not in visible:
+                record["online"] = False
+                record["last_session_end"] = now
         for name in visible:
-            record = result.setdefault(name, {"seconds": 0, "first_seen": now})
+            record = result.setdefault(name, {"seconds": 0, "first_seen": now, "sessions": 0, "days_seen": []})
+            if record.get("online") is not True:
+                record["sessions"] = max(0, int(record.get("sessions", 0))) + 1
+                record["last_join"] = now
             record.setdefault("first_seen", now)
             record["last_seen"] = now
             record["online"] = True
             record["seconds"] = max(0, int(record.get("seconds", 0)))
+            day = time.strftime("%Y-%m-%d", time.gmtime(now))
+            days = record.get("days_seen", [])
+            if not isinstance(days, list):
+                days = []
+            if day not in days:
+                days.append(day)
+            record["days_seen"] = days[-90:]
     else:
-        # If the server hides the sample list, don't falsely reset the last known
-        # online state. Expire the online marker after two missed monitor intervals.
+        # Without visible names we can retain previous records, but cannot infer joins.
         for record in result.values():
             if now - int(record.get("last_seen", 0) or 0) > 600:
                 record["online"] = False
     return result
+
+
+def update_player_analytics(previous: dict[str, Any], playtime: dict[str, Any],
+                            online: int, now: int, names_visible: bool) -> dict[str, Any]:
+    stats = dict(previous) if isinstance(previous, dict) else {}
+    daily = [dict(x) for x in stats.get("daily", []) if isinstance(x, dict)]
+    day = time.strftime("%Y-%m-%d", time.gmtime(now))
+    today = next((x for x in daily if x.get("day") == day), None)
+    if today is None:
+        today = {"day": day, "joins": 0, "players": [], "peak": 0}
+        daily.append(today)
+    joins_now = [name for name, record in playtime.items()
+                 if isinstance(record, dict) and int(record.get("last_join", 0) or 0) == now]
+    if names_visible:
+        today["joins"] = int(today.get("joins", 0)) + len(joins_now)
+        known = set(today.get("players", []))
+        known.update(joins_now)
+        today["players"] = sorted(known)
+    today["peak"] = max(int(today.get("peak", 0)), max(0, int(online)))
+    daily = sorted(daily, key=lambda x: str(x.get("day", "")))[-90:]
+    cutoff24, cutoff7 = now - 86400, now - 7 * 86400
+    active24 = sum(1 for r in playtime.values() if int(r.get("last_seen", 0) or 0) >= cutoff24)
+    active7 = sum(1 for r in playtime.values() if int(r.get("last_seen", 0) or 0) >= cutoff7)
+    stats.update({
+        "daily": daily,
+        "unique_players": len(playtime),
+        "total_joins": sum(max(0, int(r.get("sessions", 0))) for r in playtime.values()),
+        "active_24h": active24,
+        "active_7d": active7,
+        "peak_online": max(int(stats.get("peak_online", 0)), max(0, int(online))),
+        "tracked_since": int(stats.get("tracked_since", now) or now),
+        "names_visible": bool(names_visible),
+        "last_updated": now
+    })
+    return stats
 
 
 def error_counts(error: str | None) -> dict[str, int]:
@@ -292,6 +340,13 @@ def main() -> int:
         assert p["Alex"]["seconds"] == 300
         p = update_playtime(p, ["Alex"], 1600, 1300)
         assert p["Alex"]["seconds"] == 600
+        assert p["Alex"]["sessions"] == 1
+        p = update_playtime(p, [], 1900, 1600)
+        p = update_playtime(p, ["Alex"], 2200, 1900)
+        assert p["Alex"]["sessions"] == 2
+        a = update_player_analytics({}, p, 2, 2200, True)
+        assert a["unique_players"] == 1 and a["total_joins"] == 2
+        assert a["peak_online"] == 2
         assert uptime_for([[1000, 1, 1], [1300, 0, 1]], 3600, 1300) == 50.0
         print("monitor self-test: OK")
         return 0
@@ -413,8 +468,13 @@ def main() -> int:
     latency_values = [float(s[3]) for s in samples if len(s) > 3 and s[3] is not None and now - int(s[0]) <= 7 * 86400]
     baseline = round(statistics.median(latency_values), 1) if latency_values else None
 
+    analytics = update_player_analytics(
+        old.get("player_analytics", {}) if isinstance(old.get("player_analytics"), dict) else {},
+        playtime, online, now, info_names is not None
+    )
     result = {
-        "v": 2, "host": host, "port": port, "info": info,
+        "v": 3, "host": host, "port": port, "info": info,
+        "player_analytics": analytics,
         "samples": samples, "incidents": incidents, "open": opened,
         "baseline_ms": baseline,
         "current": {
