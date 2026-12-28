@@ -13,6 +13,8 @@ import statistics
 import struct
 import sys
 import time
+import urllib.parse
+import urllib.request
 from pathlib import Path
 from typing import Any
 
@@ -124,6 +126,48 @@ def minecraft_status(host: str, port: int, connect_host: str | None = None) -> d
     if not isinstance(response, dict):
         raise ValueError("invalid status response")
     return {"response": response, "ms": elapsed_ms}
+
+
+def mcsrvstat_fallback(host: str, port: int) -> dict[str, Any] | None:
+    """Fallback status source used by the page's manual live-check button."""
+    address = host if port == 25565 else f"{host}:{port}"
+    url = "https://api.mcsrvstat.us/3/" + urllib.parse.quote(address, safe=":")
+    request = urllib.request.Request(
+        url, headers={"User-Agent": "meinestarten-status-monitor/1.0"}
+    )
+    with urllib.request.urlopen(request, timeout=8.0) as response:
+        payload = json.loads(response.read().decode("utf-8"))
+    if not isinstance(payload, dict) or not payload.get("online"):
+        return None
+    players = payload.get("players") if isinstance(payload.get("players"), dict) else {}
+    names = players.get("list")
+    if not isinstance(names, list):
+        names = None
+    else:
+        names = [
+            str(item.get("name", "")).strip() if isinstance(item, dict) else str(item).strip()
+            for item in names if item
+        ]
+        names = [name for name in names if name]
+    motd = payload.get("motd") if isinstance(payload.get("motd"), dict) else {}
+    clean = motd.get("clean") or motd.get("raw") or []
+    if isinstance(clean, str):
+        clean = [clean]
+    description = {"text": "\\n".join(str(part) for part in clean)}
+    protocol = payload.get("protocol")
+    if isinstance(protocol, dict):
+        protocol = protocol.get("version")
+    response_data = {
+        "version": {"name": payload.get("version"), "protocol": protocol},
+        "players": {
+            "online": int(players.get("online", 0) or 0),
+            "max": int(players.get("max", 0) or 0),
+            "sample": names
+        },
+        "description": description,
+        "favicon": payload.get("icon")
+    }
+    return {"response": response_data, "ms": None, "ip": payload.get("ip")}
 
 
 def parse_extra_ports(value: str) -> list[int]:
@@ -285,7 +329,14 @@ def main() -> int:
         except Exception as exc:
             backup_error = classify_error(exc)
 
-    active = primary or backup_result
+    api_result = None
+    if primary is None and backup_result is None:
+        try:
+            api_result = mcsrvstat_fallback(host, port)
+        except Exception as exc:
+            print(f"mcsrvstat fallback unavailable: {classify_error(exc)}")
+    active = primary or backup_result or api_result
+    source = "tcp" if primary else "backup" if backup_result else "mcsrvstat.us" if api_result else "none"
     backup_meta = None
     if backup_ip:
         backup_meta = {"ok": bool(backup_result), "fail": bool(primary is None and backup_result is None),
@@ -302,9 +353,16 @@ def main() -> int:
         names = [n for n in names if n] if names is not None else None
         online = int(players.get("online", 0) or 0)
         maximum = int(players.get("max", 0) or 0)
-        latency = float(active["ms"])
-        state = "degraded" if latency >= 1500 or primary is None else "up"
-        error = "overload" if state == "degraded" and primary is not None else primary_error
+        latency = float(active["ms"]) if active.get("ms") is not None else None
+        if source == "tcp":
+            state = "degraded" if latency is not None and latency >= 1500 else "up"
+            error = "overload" if state == "degraded" else None
+        elif source == "backup":
+            state = "degraded"
+            error = "domain_only"
+        else:
+            state = "up"
+            error = None
         description = response.get("description", "")
         motd_clean = flatten_text(description)
         info = {
@@ -318,11 +376,9 @@ def main() -> int:
             "favicon": response.get("favicon"),
             "secure_chat": None,
             "previews_chat": None,
-            "ip": backup_ip if primary is None else None
+            "ip": active.get("ip") or (backup_ip if source == "backup" else None),
+            "source": source
         }
-        if primary is None:
-            state = "degraded"
-            error = "domain_only"
         current_ok = 1
         current_ms = latency
         info_names = names
@@ -364,7 +420,7 @@ def main() -> int:
         "current": {
             "t": now, "state": state, "ok": current_ok, "n": 1,
             "ms": current_ms, "conn": current_ms, "online": online,
-            "errs": error_counts(error), "monitor_issue": False
+            "errs": error_counts(error), "monitor_issue": False, "source": source
         },
         "generated": now, "uptime": uptime, "playtime": playtime,
         "extra_ports": {"open": open_extra, "total": len(extra_ports)}
