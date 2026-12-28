@@ -1,6 +1,12 @@
 name: monitor
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - "monitor/**"
+      - "config.json"
+      - ".github/workflows/monitor.yml"
   schedule:
     - cron: "*/5 * * * *"      # примерно раз в 5 минут (GitHub может запаздывать)
   workflow_dispatch:           # ручной запуск кнопкой Run workflow
