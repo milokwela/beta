@@ -896,6 +896,8 @@ function renderInfo() {
   row("ПО сервера", S.live?.software);
   row("Макс. игроков", v.max != null ? String(v.max) : null);
   row("Подписанный чат", i.secure_chat == null ? null : i.secure_chat ? "Требуется" : "Не требуется");
+  const sourceLabel = { tcp: "Прямое TCP-подключение", backup: "Резервный IP", "mcsrvstat.us": "Резервный сервис проверки" }[d?.current?.source];
+  row("Источник проверки", sourceLabel);
   const mods = S.live?.mods?.length ? S.live.mods : i.mods;
   if (mods?.length) row("Моды в ответе сервера (" + mods.length + ")", el("div", { class: "mods" }, mods.slice(0, 60).map(m => el("span", { class: "chip", text: m }))));
   if (d?.extra_ports) row("Доп. сервисы", `${d.extra_ports.open} из ${d.extra_ports.total} доступны`);
